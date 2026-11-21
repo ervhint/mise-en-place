@@ -35,6 +35,7 @@ Marks used below:
 | US-17 | As a BA, I want one list of the docs in my space with their status and what I can do next, so that I can find the docs that need me. *(Added 21 Nov, chat 07: Docs in This Space was built without a story.)* | Must |
 | US-18 | As a BA, I want to move a page that isn't a requirement spec (meeting notes, how-tos) into its own section, and move it back, so that the app never reads it and my list shows only real specs. *(Added 21 Nov, chat 07: Not Requirement Specs, Figma version 17. 3.82, chat 08: such a page says "Mise en Place: Not a Requirement Spec" under its title.)* | Must |
 | US-19 | As a BA, I want a log of every change I decided on (when, which doc and versions, what changed, why, my decision and who was told), so that I can look back at it later. *(Added 21 Nov, chat 07: Change Log was built without a story.)* | Must |
+| US-25 | As a BA, I want everything in Mise en Place to belong to one space, because a space is one project (its docs, what the app learned, the questions, the change log, the sample data, and what the AI reads and finds), so that another project never mixes in or gets flagged by a change. *(Added 21 Nov, P5: Laras, "it's for one project, if you have another project, everything would be different". Only the AI budget is per site.)* | Must |
 
 ### The team (programmers and testers on the tickets)
 
@@ -66,7 +67,7 @@ Marks used below:
 | ID | Story | MoSCoW |
 | --- | --- | --- |
 | US-50 | As anyone on the team, I want to ask the app's Rovo agent "Does the phone-number change touch my function?" and get an answer with links, so that I don't have to ask the BA. | Should |
-| US-51 | As a BA, I want the AI, knowing the whole project, to turn the gaps in my docs and what my docs don't say yet into questions, and to keep track of what I do with each one ("Ask the Client", "Comes in a Later Doc", "Not Needed", the client's answer), with "waiting for the client" shown on the affected tickets, so that nothing is missed. *(20 Nov, chat 07: the AI adds questions about what the docs don't say. 21 Nov, chat 08, Figma version 22: their own page, Docs → Questions From the AI, in three sections, New · Waiting for the Client · Closed; nothing disappears; the client's answer is typed in a window and seen again with "See the Answer"; Move Back. Built in 3.78–3.81. 3.82: each CRUD Check gap is a question too, written by the AI (mock text until P6), with a "CRUD Check" link back to its table; the AI doesn't ask the same thing twice. Not built: "waiting for the client" on the tickets; the AI re-checking the questions when a doc changes (a change can answer one or fill a gap) (P6).)* | Should |
+| US-51 | As a BA, I want the AI, knowing the whole project, to turn the gaps in my docs and what my docs don't say yet into questions, and to keep track of what I do with each one ("Ask the Client", "Comes in a Later Doc", "Not Needed", the client's answer), with "waiting for the client" shown on the affected tickets, so that nothing is missed. *(20 Nov, chat 07: the AI adds questions about what the docs don't say. 21 Nov, chat 08, Figma version 22: their own page, Docs → Questions From the AI, in three sections, New · Waiting for the Client · Closed; nothing disappears; the client's answer is typed in a window and seen again with "See the Answer"; Move Back. Built in 3.78–3.81. 3.82: each CRUD Check gap is a question too, written by the AI (mock text until P6), with a "CRUD Check" link back to its table; the AI doesn't ask the same thing twice. Not built: "waiting for the client" on the tickets; the AI re-checking the questions when a doc changes (a change can answer one or fill a gap) (P6).)* *(21 Nov, P5: Must. Laras: "it's what we're going to build, it's the heart of everything".)* | Must |
 | US-52 | As a BA, I want a list of places in the ready docs that still say the old thing, with a link and a suggested fix, so that I can tidy them up. | Should |
 | US-53 | As a BA, I want to click "Apply" on a simple fix, so that the app writes it into the page for me. | Could |
 | US-54 | As someone who can edit a doc, I want to fix a misread cell on the matrix page, so that the matrix is right without telling anyone. | Could |
@@ -84,7 +85,7 @@ Marks used below:
 | S-03 | **What the App Learned** (function + Table · Field · What It Does, "Learned by the AI") | same window, after the AI reading | US-04, US-05 |
 | S-03b | **Ready window** (what the app knows about a ready doc + "See in Data Dictionary") | the doc window, opened by See What It Learned | US-04, US-21 |
 | S-04 | **See the Change** (the hero view): What Changed · Functions Affected + Maybe Affected · Why · Who Is Informed · example comment · Tell Nobody / Decide Later / Post to N Jira Tickets; then Posting · Posted · Posted on 2 of 3 | the doc window, opened by See the Change | US-08 – US-16 |
-| S-05 | **App page** with its own menu. *Docs:* Docs in This Space (+ Not Requirement Specs), Questions From the AI (+ "Add the Client's Answer" and "The Client's Answer" windows). *What the App Has Learned:* CRUD Matrix, Data Dictionary, Function List, Traceability, CRUD Check, Change Log. *Try It:* Get Started, Prototype Controls (P4 only). The AI budget line on top | `confluence:spacePage` | US-06, US-17, US-18, US-19, US-21, US-23, US-24, US-30, US-31, US-32, US-40, US-41, US-51 |
+| S-05 | **App page** with its own menu. *Docs:* Docs in This Space (+ Not Requirement Specs), Questions From the AI (+ "Add the Client's Answer" and "The Client's Answer" windows). *What the App Has Learned:* CRUD Matrix, Data Dictionary, Function List, Traceability, CRUD Check, Change Log. *Try It:* Get Started, Prototype Controls (P4 only). The AI budget line on top | `confluence:spacePage` | US-06, US-17, US-18, US-19, US-21, US-23, US-24, US-25, US-30, US-31, US-32, US-40, US-41, US-51 |
 | S-06 | **Jira comment** (not our screen; we design its words, `src/comment.ts`) | a Jira comment posted by the app | US-20 |
 | S-07 | **Rovo agent** (Rovo's own chat; we write the instructions and actions) | `rovo:agent` | US-50 |
 
@@ -183,6 +184,28 @@ Exit points: the Jira comment (S-06) for the team, "Ready, Watching for Changes"
 ---
 
 ## 5. P3 research notes (for S-04 Review)
+
+### Round 10: is "one space is one project" common? (2026-11-21, P5)
+
+Laras: "one space is one project, is it common?" (US-25). Pages read in Chrome unless marked.
+
+**Answer:** yes, it's common, and Atlassian suggests it. But it isn't the only way: Atlassian also suggests putting a project as a page, with its sub-pages, inside a team's own space. So some teams keep several projects in one space.
+
+| Source (date) | What it says |
+| --- | --- |
+| Atlassian guide, [Set up your site and spaces](https://www.atlassian.com/software/confluence/resources/guides/get-started/set-up) (Confluence Cloud; no date on the page) | Most organizations use a mix of team spaces, software project spaces, documentation spaces and knowledge base spaces. A project space keeps one initiative in one place, from product requirements and specs to meeting notes |
+| Atlassian guide, [Project collaboration best practices](https://www.atlassian.com/software/confluence/resources/guides/best-practices/project-collaboration) (no date) | Two ways to set up a project: a space of its own (when several departments work on it), or a new page in the team's existing space (when one department runs it). With several projects in one space, keep them apart with the page tree |
+| Atlassian docs, [Product Requirements blueprint](https://confluence.atlassian.com/conf95/product-requirements-blueprint-1573750361.html) (Data Center 9.5, last modified 13 Jun 2025) | The requirements index lists all the requirements pages in that space: Atlassian's own requirements template treats one space as one set of requirements |
+| Atlassian Cloud docs, [Organize your space](https://support.atlassian.com/confluence-cloud/docs/organize-your-space/) (Confluence Cloud; no date), and the developer site's own template list for the CLINIC space (read-only REST call, 21 Nov) | **Cloud works the same** (Laras asked to check). Everything made from a blueprint gets its own index in the space's sidebar: a list of all those pages in that space. On the developer site, the "Product requirements" template comes with its partner "Product Requirements Index" template. Not watched live: making a test page would add pages to the site |
+| Atlassian Community, [a Community Champion's answer](https://community.atlassian.com/forums/discussion/2992551/confluence-page-tree-structure-for-a-software-team-and-jira-integration-best-practices) (9 Apr 2025, 1 answer) | For a software team's space: 6–8 top branches, one of them "Projects & Roadmaps" with the active projects. Several projects in one team space |
+| Atlassian Community, [Jira projects become spaces](https://community.atlassian.com/forums/Jira-articles/Evolving-Jira-terminology-Projects-will-soon-be-Spaces/ba-p/3034977) (rollout from 1 Sep 2025; search result only, not opened) | Jira's "projects" are now called "spaces", the same word as Confluence uses. Laras's site already says "Jira space" |
+
+**What it means for Mise en Place**
+- A team with one space per project (Atlassian's "project space"): US-25 fits exactly.
+- A team with several projects in one team space: one matrix per space would mix them. Made-up example: two projects in one space both have a "Customer" table, and a change in one flags the other's functions.
+- The hackathon is safe: the sample data and the demo use a space of their own.
+
+**Recommendation (the smallest change):** keep US-25 as it is, and add one line to the setup instructions (README, P7): use one Confluence space per project. **Not now:** a project as a page tree inside a shared space (for example, the BA picks the project's top page). That's a bigger change, for after the hackathon.
 
 ### Round 9: how teams keep track of questions for the client (2026-11-21, G4, chat 08)
 
@@ -671,3 +694,4 @@ The samples are gone; the picked direction (Sample 07) is now the real Review. A
 | 2026-11-19 | G4 feedback 3 (Laras) | CRUD Check as a table, plus the master and no-data checks. Done in app 3.8.0 (§6b). G4 still open |
 | 2026-11-19 | Research round 4 + G4 feedback 2 (Laras: "Yes, all three") | Data Dictionary tab, Owner and Page History in the Function List, "No Jira Ticket" warning. Done in app 3.7.0 (§6b). G4 still open |
 | 2026-11-19 | G4 click-through, app page (Laras) | Feedback: show every BA document the app gives, with "not learned yet" states. Done in app 3.6.0 (§6b, G4 feedback). G4 still open |
+| 2026-11-21 | G4 | **Passed.** Laras reviewed every screen (prototype 3.84.0, commit e8d3b3b) and started P5 ("we are in P5 right? do it") |

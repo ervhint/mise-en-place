@@ -8,7 +8,7 @@ Deadline: Wed 23 Dec 2026, 03:00 WIB (Tue 22 Dec, 12:00 PST). Aim to submit Mon 
 - Workflow: `HACKATHON-WORKFLOW-V14.md` (gitignored; V14 since 20 Nov).
 - Brief: `internal/codegeist-2026.md`. Where the two disagree on stack, deploy or testing, **brief §10 wins**.
 - The idea: `internal/codegeist-2026-final-idea.md`, and the logic of every step: `internal/codegeist-2026-logic.md`.
-- Progress: `PROGRESS.md`. Plan and decisions log: `docs/PLAN.md`.
+- Progress: `PROGRESS.md`. Plan, units and decisions log: `docs/PLAN.md`. Test plan: `docs/TESTS.md`.
 
 ## Stack (brief §10)
 
@@ -19,12 +19,17 @@ Deadline: Wed 23 Dec 2026, 03:00 WIB (Tue 22 Dec, 12:00 PST). Aim to submit Mon 
 - No localhost and no `forge tunnel`. Each change: `forge deploy` (development) → check on the developer site.
 - Tests: Vitest with `@forge/api` / `@forge/bridge` mocked, plus `forge lint`.
 
+## Product rules (every chat, every unit)
+
+- **One space is one project (US-25).** Everything in Mise en Place belongs to its space: the docs, what the app learned (matrix, dictionary, function list, traceability, CRUD Check), the questions, the change log, the sample data, and what the AI reads and finds. Another project never mixes in or gets flagged by a change. Only the AI budget is per site. The setup instructions (README, P7) must say: "Use one Confluence space per project." (DESIGN §5, round 10; test T-P7.7.)
+- **AI budget cap per site, per month (a Forge variable per environment):** $15 on the developer site (development), $3 on each judge's site (production). It shows in the app page's top line: "AI used on this site this month: $x of $y".
+
 ## Accounts and sites
 
 - Developer (demo) site: https://one-atlas-omwr.atlassian.net (expires 12 Feb 2027). Development and testing only.
 - Never install the app on a real company site.
-- GitHub: `ervhint/mise-en-place` (private), remote `origin`. Nothing pushed yet.
-- Atlassian Developer Space: `mise-en-place` (create the Forge app inside it). Payment method: not added yet; needed before the first Forge LLM call.
+- GitHub: `ervhint/mise-en-place` (private), remote `origin`. `main` pushed (first commit e8d3b3b, 21 Nov 2026).
+- Atlassian Developer Space: `mise-en-place` (create the Forge app inside it). Payment method: added 21 Nov 2026 (Laras), so Forge LLM calls can run.
 - Forge app ID: `69aa4cf1-a004-42d8-a189-364a12496433` (created 2026-11-19 in Developer Space `mise-en-place`; template `confluence-space-page-ui-kit`). Installed on the developer site's Confluence (development).
 - Example project (docs/EXAMPLE-PROJECT.md), created 2026-11-19 via the site's REST API from Laras's signed-in tab:
   - Confluence space **Clinic Booking** (key `CLINIC`, id 6029316, home page 6029561). Pages: Register patient 5931011, Edit patient profile 6127617, Book appointment 6160385, Send reminder SMS 6193153, Cancel appointment 6225921.

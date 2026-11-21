@@ -1,17 +1,28 @@
 # PROGRESS
 Hackathon: Codegeist 2026 · App: Mise en Place · Deadline: 2026-12-23 03:00 WIB (aim 2026-12-21) · Track: web2 (Atlassian Forge)
-Phase: P4 All pages · Last gate passed: G3 (2026-11-19, Sample 07 Research Mix) · Waiting for user: yes, G4 (chat 08 starts at "Next action" below; then `continue` → P5)
+Phase: P5 Build plan · Last gate passed: G4 (2026-11-21, prototype 3.84.0) · Waiting for user: yes, G5 (see "Next action": review docs/PLAN.md §2–§6 and docs/TESTS.md, then `continue` → P6 U0)
 Golden path: docs/PLAN.md §1 (clinic example, agreed 2026-11-19) · Example project: docs/EXAMPLE-PROJECT.md · App: Forge development on the developer site (no localhost)
-Accounts: developer site one-atlas-omwr (expires 2027-02-12) · Developer Space `mise-en-place` (payment method not added yet; needed before P6, first Forge LLM call) · Forge app ID 69aa4cf1-a004-42d8-a189-364a12496433, development version 3.76.0 (21 Nov) · GitHub `ervhint/mise-en-place` (private, nothing pushed) · Devpost: joined · YouTube: Laras's own channel, later
+Accounts: developer site one-atlas-omwr (expires 2027-02-12) · Developer Space `mise-en-place` (payment method added 21 Nov) · Forge app ID 69aa4cf1-a004-42d8-a189-364a12496433, development version 3.84.0 (21 Nov) · GitHub `ervhint/mise-en-place` (private, main pushed 21 Nov: e8d3b3b) · Devpost: joined · YouTube: Laras's own channel, later
 
 | Build phase | Unit | Status | Tests | Notes |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | Units come in P5. Draft unit list (not agreed): U1 Load Sample Data, U2 item under title + Ready Check, **U3 Learn (AI)**, U4 matrix page + CRUD check, U5 watch for edits, **U6 Check the change (AI)**, U7 Find (matrix lookup), U8 Review and Post, U9 AI budget, U10 Rovo agent (Should) |
+| A Setup | U0 Test setup and architecture | todo | — | target 22 Nov · Opus 5.5 · high |
+| B Real pages and tickets | U1 Notice real edits | todo | — | first real unit, no AI · 23 Nov |
+| B Real pages and tickets | U2 Load Sample Data | todo | — | the app is on the site's Jira (installed 21 Nov) · 24 Nov |
+| C Learn with the AI | U3 Learn a doc with the AI | todo | — | payment method added 21 Nov · 25–26 Nov |
+| C Learn with the AI | U4 The AI's questions at Learn | todo | — | Must (US-51) · 27 Nov |
+| D Find, Review, Tell | U5 Check the change with the AI | todo | — | the wow · 28–29 Nov |
+| D Find, Review, Tell | U6 Post to Jira, and the matrix follows | todo | — | 30 Nov – 1 Dec |
+| D Find, Review, Tell | U9 Questions follow the changes | todo | — | Must (US-51) · 2 Dec |
+| E Ready for a judge | U7 Nothing pretend | todo | — | checkpoint: golden path end to end · 3–4 Dec |
+| F After the core (Should) | U8 Ask It First (Rovo agent) | todo | — | Best Agents bonus · 6–7 Dec |
+| F After the core (Should) | U10 The Old Thing | todo | — | 8–9 Dec |
+| G Only if time (Could) | U11 Apply · U12 Fix a cell | todo | — | by 15 Dec; stop starting units on 10 Dec |
 
 Decisions: docs/PLAN.md §5 · Design: docs/DESIGN.md · Laras's key words: internal/IDEA-GLIMPSES.md 56–62
 Blockers: none
 Stuck notes: none
-**Nothing is committed yet.** All files are untracked. A commit needs Laras's approval (rule 15: show the files, message and branch; gitleaks hook; no Claude attribution, rule 20).
+**Committed:** e8d3b3b on `main` (prototype 3.84.0), pushed 21 Nov. **Not committed since:** AGENTS.md, PROGRESS.md, docs/PLAN.md, docs/DESIGN.md and the new docs/TESTS.md (P5). A commit needs Laras's approval (rule 15: show the files, message and branch; gitleaks hook; no Claude attribution, rule 20).
 
 ## Where we are (chat 02, 19 Nov 2026)
 - **P1, G1** passed (chat 01-brief). **P2, G2** passed: 30 stories, 7 screens, Mermaid page flow (docs/DESIGN.md §1–§4).
@@ -99,23 +110,29 @@ Stuck notes: none
 - **Story check 2 (chat 07, against 3.75.0, Laras asked while looking at the site):** all 21 Must stories are covered (19 on a screen; US-13 and US-16 are backend rules for P6). Pretend until P6: US-08 edit, US-14/20 posting, US-30/32 sample data, US-40 numbers. Should/Could: US-51 partly (AI questions + answers built; not built: the CRUD Check's own "Missing" as questions, "waiting for the client" on tickets; and "Ask the Client" makes a question leave the list, so it isn't tracked); US-50, 52, 53, 54 not built (later). Built without a story: Docs in This Space list, Not Requirement Specs, Function List, Traceability, Change Log. Found: Get Started's step-1 button says "Load Sample Docs" and "Loading…", words Laras never saw (step 1 was drawn as done), and US-30 says "Load Sample Data"; pages in Not Requirement Specs still say "Mise en Place: Writing" under their title (bylineProps doesn't know notReq). Box asked: the button label. **Laras: add stories for the pages without one** ("im affraid you will forget to build it") → added US-17 Docs in This Space, US-18 Not Requirement Specs, US-19 Change Log, US-23 Function List, US-24 Traceability (all Must, docs/DESIGN.md §1). Button label still to answer. **Version 17 revised (node 36-208, Laras: "two sections"):** Docs in This Space = top table (requirement docs, grey "Not a Requirement Spec" on docs not ready) + bottom section "Not Requirement Specs (n)" with "Move Back"; no Status-filter option. **Laras: "Yes, That's It".** Version 18 re-explained simply (P5 question, nothing to decide now). **"+N more" (19c/19d) accepted** (Laras: "just use it"; she was frustrated that Claude named pages without showing them: always link the exact Figma node). Still waiting: 19c/19d "+N more", Laras's look at v14, v15, v17, v18.
 
 ## Open items to raise
-- **Reminder for Laras after the build (P6), chat 08:** make a big set of sample docs on the developer site: many requirement docs that read like a real team building the clinic booking system, plus some meeting notes (pages that aren't requirements). Use it to test the app on real-sized data and for the demo. Ask before creating anything on the site.
+- **Reminder for Laras after the build (P6), chat 08:** make a big set of sample docs on the developer site: many requirement docs that read like a real team building the clinic booking system, plus some meeting notes (pages that aren't requirements). Use it to test the app on real-sized data and for the demo. Ask before creating anything on the site. → PLAN §4 "Before P7a".
 - ~~**Reminder for Laras:** check all pages against the user stories~~ Done in chat 07 (see "Where we are").
-- Status "1 Change to Review": the 1 is always 1 (one draft per doc). Proposed "Change Waiting" or "Changed, Not Told Yet"; Laras hasn't picked.
+- ~~Status "1 Change to Review": the 1 is always 1 (one draft per doc). Proposed "Change Waiting" or "Changed, Not Told Yet"; Laras hasn't picked.~~ Done: renamed "Change to Review" (3.74).
 - 3.47.0: window title is now "See the Change" (Laras yes); the doc window opens x-large (was large: cramped); check labels shortened to "Checked" / "Remove". "Your Check" column removed in the 3.48.0 redesign.
 - ~~better-interface, needs Laras: several blue Mark as Ready buttons in one list~~ Decided 20 Nov: Laras kept them blue (grey looked disabled).
 - ~~The window says "the app watches this page"~~ Done: it says "this doc" (learn.tsx).
-- "Clinic Booking Home" (the space home page) shows as Writing with Mark as Ready: the non-requirements-pages question below.
-- Later (Docs view): pages that aren't requirements (meeting notes, how-tos) would show as "Writing" in Docs in This Space. Decide how to treat them.
-- G4: Laras clicks through: Clinic Booking → Space apps → "Mise en Place (Development)", both matrix tabs, then Register patient → "1 Change to Review" → Review → Post. Then `continue` → P5. **19 Nov: Laras will test the Review once the AI is in (P6), not at G4. She finds the prepared (mock) data confusing to judge.**
+- ~~"Clinic Booking Home" (the space home page) shows as Writing with Mark as Ready: the non-requirements-pages question below.~~ Done: Not Requirement Specs (3.75).
+- ~~Later (Docs view): pages that aren't requirements (meeting notes, how-tos) would show as "Writing" in Docs in This Space. Decide how to treat them.~~ Done: Not Requirement Specs (3.75).
+- ~~G4: Laras clicks through~~ G4 passed 21 Nov (PLAN §5). Old note: G4: Laras clicks through: Clinic Booking → Space apps → "Mise en Place (Development)", both matrix tabs, then Register patient → "1 Change to Review" → Review → Post. Then `continue` → P5. **19 Nov: Laras will test the Review once the AI is in (P6), not at G4. She finds the prepared (mock) data confusing to judge.**
 - "Wait" was renamed "Decide Later" (design critic). Laras hasn't confirmed it.
-- One matrix per Confluence space (proposed; the prototype keeps one per site). Decide in P5.
-- **Pages only (answered 20 Nov, Laras: "if it's official from the atlassian, then leave it"):** the app works on Confluence pages; live docs come later. Logged in docs/PLAN.md §5. P5: decide what the item under the title and the strip do on a live doc (show Laras the words first).
+- One matrix per Confluence space (proposed; the prototype keeps one per site). Decide in P5. → Decided 21 Nov: one per space (PLAN §6 Q8).
+- **Pages only (answered 20 Nov, Laras: "if it's official from the atlassian, then leave it"):** the app works on Confluence pages; live docs come later. Logged in docs/PLAN.md §5. P5: decide what the item under the title and the strip do on a live doc (show Laras the words first). → PLAN §6 Q10 (U1).
 - ~~The "Mark as Ready" strip shows on every page that isn't ready~~ Outdated: the strip was removed in 3.37.0.
 - Laras should close the stuck Reddit tab in Chrome (the extension can't close it).
 
 ## Next action
-**Next chat (chat 08) starts here, at medium effort** (Laras may use a different Claude account: memory may be missing, so the rules below and AGENTS.md are the source). Still at **G4**. Don't start P5 until Laras says `continue`.
+**Next chat starts here: G5** (21 Nov, the P5 chat). Laras may use a different Claude account: memory may be missing, so the rules below and AGENTS.md are the source.
+- **P5 is drafted:** docs/PLAN.md §2 non-functional (N-1 to N-13), §3 data entities, §4 build phases and 13 units (U0–U12) with acceptance criteria, test IDs, order and calendar, §6 open questions (each with the unit that asks it). docs/TESTS.md is the test plan: every Must story and every acceptance criterion has a test. G4 is recorded as passed (PLAN §5, DESIGN §7).
+- **Decided in the P5 chat (Laras):** one space is one project, so everything in Mise en Place belongs to its space (new story US-25, also written in AGENTS.md "Product rules" so every chat sees it; PLAN §6 Q8). AI cap per site: $15 a month on the build site, $3 a month on each judge's site (PLAN §6 Q4); US-51 is a Must (U4 and U9 in the core, U9 before U7); the app is installed on the site's Jira (development). `to-tickets` is installed but only Laras can start it (`/to-tickets`); the units already follow its rules.
+- **Waiting for Laras at G5:** review both files. Then `continue` → P6, **U0 Test setup and architecture**, in a new chat, on Opus 5.5 · high.
+- **Payment method:** added by Laras, 21 Nov. Nothing else is needed from her before U3.
+
+**Old next-action notes (chat 08), kept as history:** still at **G4** then; P5 waited for Laras's `continue`.
 
 **Chat 07 (20–21 Nov) in short** (details in "Where we are" above):
 - Story check done twice. Stories now: US-03, US-07, US-22 Removed; US-01, 04, 06, 10, 13, 14, 15, 30, 51 rewritten (no fixed counts); new US-17, 18, 19, 23, 24 for pages that had none. All 26 Must stories are covered (US-13 and US-16 are backend rules for P6).
@@ -135,14 +152,16 @@ Stuck notes: none
 6. The status under the page title still says "Mise en Place: Writing" for pages in Not Requirement Specs (`bylineProps` ignores `notReq`). Small, can fix now.
 **Done in 3.82.0 (Laras OK'd the words; stories US-06, US-18, US-51 and S-01 updated):** item 6 (`bylineProps` reads `notReq`; the status window gets a row) and the gap questions (`gapQuestionsFor` in mock.ts: one question per CRUD Check gap, "From the Doc" = a "CRUD Check" link that opens CRUD Check searched for the table; only Patient · Delete has mock text, Appointment · Delete is covered by the existing Cancel appointment question). Checked in Chrome: the gap question shows in New with "CRUD Check" → opens CRUD Check searched "Patient"; Send reminder SMS moved to Not Requirement Specs for the test showed "Mise en Place: Not a Requirement Spec" + the new row in its status window, then moved back (Clinic Booking Home too: the home page opens as the space overview, which has no status line). Mock limit: with only Book and Cancel learned, Patient also lacks Create and Update, but only Delete has a question; the real AI decides (P6).
 
-**Chat 08, before P5 (Laras: "wait, until 1-4 already ok"):** (1) 3.83.0: Get Started done tick green; Save in "Add the Client's Answer" is now a UI Kit form (`AnswerForm`, reads the text when Save is clicked; checked in Chrome: Save half a second after typing stored the full text). 3.84.0: the "CRUD Check" link sits left in that window. (2) "+N more", the table pager and narrow width: Laras will check later. (3) Docs updated to 3.84.0: DESIGN.md §2 screens + states, §3 page flow (3b-detail removed; S-04 row covers it), §6b note; PLAN.md §1 golden path, rules 3 and 7, open question 6, decision log rows for 20–21 Nov; EXAMPLE-PROJECT.md §5 (Maybe Affected, no "Found by the App"), §6 points to PLAN §1. (4) First commit: proposed to Laras (24 files, gitleaks clean), waiting for her yes. Known gap: a question in Waiting for the Client has no way back to New (only Closed has Move Back).
+**Chat 08, before P5 (Laras: "wait, until 1-4 already ok"):** (1) 3.83.0: Get Started done tick green; Save in "Add the Client's Answer" is now a UI Kit form (`AnswerForm`, reads the text when Save is clicked; checked in Chrome: Save half a second after typing stored the full text). 3.84.0: the "CRUD Check" link sits left in that window. (2) "+N more", the table pager and narrow width: Laras will check later. (3) Docs updated to 3.84.0: DESIGN.md §2 screens + states, §3 page flow (3b-detail removed; S-04 row covers it), §6b note; PLAN.md §1 golden path, rules 3 and 7, open question 6, decision log rows for 20–21 Nov; EXAMPLE-PROJECT.md §5 (Maybe Affected, no "Found by the App"), §6 points to PLAN §1. (4) First commit: done: e8d3b3b on main (24 files, gitleaks clean), pushed to origin (ervhint/mise-en-place) with Laras's yes. Known gap: a question in Waiting for the Client has no way back to New (only Closed has Move Back).
+
+**Before P5, all done (21 Nov):** 1 Laras tried Get Started (it works). 2 (a)–(c) done in 3.78–3.83; (d) is now in the tests (T-P7.2, T-P7.3). 3 docs updated. 4 commit e8d3b3b pushed. 5 the plan has all five items (v18 → U3 AC-3.1; US-13 → U5, U6; US-16 → U1, U5; the 250-page limit → U1 AC-1.5; Who Is Informed → U6 AC-6.2), and U1 reads the real edits first. The list as it was:
 
 **Do next, in this order (one question at a time, picture first):**
 1. **Laras tries the Get Started walkthrough.** On her site every step is already done; to start fresh: Try It → Prototype Controls → Reset Everything (clears all learned docs, drafts, the change log, answers and Not Requirement Specs). Then fix what she finds.
 2. **Small open items:** (a) "Ask the Client" makes a question leave the list, so it isn't tracked (US-51, Should: maybe keep it as "Waiting for the Client"); (b) pages in Not Requirement Specs still say "Mise en Place: Writing" under their title (bylineProps doesn't know notReq); (c) Get Started's done tick is grey, not green; (d) not checked in Chrome: "+N more", the table pager, answering a question, narrow width.
 3. **Docs to update (ask first):** redraw DESIGN.md §3 (page flow); PLAN.md §1 (golden path steps 2, 3, 4, 7, 8; rule 7 and the decision-log line on editors, since US-22 is removed; the "takes a few seconds" decision, since US-03 is removed); DESIGN.md §2 screen inventory and §6b; EXAMPLE-PROJECT.md §5–6.
 4. **First commit** (nothing is committed; rule 15: show files, message, branch; gitleaks hook; no Claude attribution, rule 20).
-5. Then ask Laras for `continue` → **P5**. Plan must include: v18 several functions per doc; US-13 matrix follows the doc; US-16 one draft per doc; Docs in This Space reads only 250 pages (follow the cursor); Who Is Informed on big changes. First build unit: read the **real change from Confluence page versions**.
+5. Then ask Laras for `continue` → **P5**, on **Opus 5.5 · high** (Laras can't use Fable 5.2, 21 Nov; the workflow's Fable picks for the build plan and the P6 architecture become Opus high). Plan must include: v18 several functions per doc; US-13 matrix follows the doc; US-16 one draft per doc; Docs in This Space reads only 250 pages (follow the cursor); Who Is Informed on big changes. First build unit: read the **real change from Confluence page versions**.
 
 **Site state (end of chat 07, 3.76.0):** Clinic Booking Home is in "Not Requirement Specs" (moved while testing). Book appointment "Change to Review", Cancel appointment "Couldn't Check the Edit", the rest Writing. Laras may reset everything to try Get Started.
 
@@ -163,4 +182,7 @@ Stuck notes: none
 - Every word on a built screen must have been seen by Laras, including button labels that weren't visible in the drawing (chat 07: "Load Sample Docs" slipped through).
 - Stories: no fixed counts ("three", "1 Change to Review"); every built page needs a story, or P5 will forget it. A rule with no screen stays a story (US-13, US-16) so P5 plans and tests it.
 - Laras gets tired and frustrated when answers are long or vague: answer in a few lines, plain words, one picture or link.
+- **Skills only Laras can start** (like `to-tickets`) don't show in Claude's skill list. Before saying a skill is missing, look in `~/.claude/skills` (21 Nov, Laras: "it's already installed here").
+- **Do the setup yourself:** run Forge commands (`forge install`, `forge deploy`, upgrades) through cmd from the agent's shell. Hand Laras only what needs her own login or money (21 Nov: "can you just do it for me?").
+- **Put every question in the message itself.** Laras doesn't see the app's next-step box (21 Nov: "what box?"), so never refer to "the box".
 - **The AI is a clone of the BA that lives inside the project** (Laras, 20–21 Nov). Every time it reads, the app gives it the project memory (matrix, dictionary, gaps, questions, the client's answers). It learns, spots what doesn't make sense and writes every question, including the CRUD Check gaps. Nothing the user reads is a fixed sentence built by the backend: the app only stores, connects and shows what the AI wrote. Never propose "the app builds the text with no AI" (chat 08: Claude proposed fixed gap sentences, following an old "No AI" line in the logic notes; corrected there).
