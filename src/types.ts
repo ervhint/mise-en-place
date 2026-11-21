@@ -1,4 +1,5 @@
-// Shapes shared by the resolvers and the screens. P6 keeps these; only where the data comes from changes.
+// Shapes shared by the resolvers and the screens. Some still fit only the sample (one function per doc, one ticket per function,
+// rows that don't name their field, one letter per affected function): each unit changes them to docs/PLAN.md §3, Shapes for any project.
 
 export type Letter = 'C' | 'R' | 'U' | 'D';
 export type DocKey = 'register' | 'edit' | 'book' | 'sms' | 'cancel';

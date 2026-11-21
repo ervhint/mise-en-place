@@ -2,6 +2,8 @@
 
 Accepted by Laras on 19 Nov 2026 ("Looks good"). The example the app reads in the demo, the video and "Load Sample Data". Made up; not based on any real company.
 
+**This is the sample's file** (21 Nov 2026): the browser tests check the key points written here (§4: the gaps and the field with another name; §5: the demo change and what it finds; docs/TESTS.md). The full matrix in §4 is a guide, not checked cell by cell: the AI may read a doc another way. The test plan names no sample. When Laras swaps the prepared docs, rewrite this file for the new sample, and keep the three things the golden path needs: a field called by another name in a doc nobody linked, at least one gap, and a demo change that touches that unlinked function.
+
 **Created on the developer site 2026-11-19:** the space and Jira project below, 5 pages, CLINIC-1 to CLINIC-5, linked both ways (IDs in AGENTS.md). People are not real accounts, so the tickets are unassigned; the names live in the app's mock data.
 
 ## 1. The project

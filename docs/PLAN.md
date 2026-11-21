@@ -88,7 +88,7 @@ Not aimed for: Atlassian MCP, Teamwork Graph, Marketplace (a listed app can't be
 | --- | --- | --- | --- |
 | N-1 | Works on a judge's empty site | After the install, Get Started → Load Sample Data → the golden path works with no setup except picking a Jira project | T-7.1, T-P7.1 |
 | N-2 | No screen hangs on the AI | Every screen call answers within Forge's 25 s. AI work runs on a queue, and the screen shows progress. A sample doc's reading shows its result within 60 s. Every reading or check ends within 3 minutes: a result, or "Couldn't…" with Try Again | T-3.5, T-5.4 |
-| N-3 | AI cost | The golden path (5 readings + 1 change check) costs under $0.50 on the chosen model. U3 and U5 write the real cost per reading and per check in §5 | T-3.9, T-5.7 |
+| N-3 | AI cost | The golden path (one reading per sample doc + 1 change check) costs under $0.50 on the chosen model. U3 and U5 write the real cost per reading and per check in §5 | T-3.9, T-5.7 |
 | N-4 | The cap holds | No AI call starts once this month's spend on the site reaches the cap. The cap is a Forge variable per environment: $15 a month on Laras's build site (development) and $3 a month on each judge's site (production), decided 21 Nov | T-3.7 |
 | N-5 | No edit is lost | An edit whose event never arrives (a page over 200 kB, the app was down) is found when Docs in This Space opens. An edit made while the budget is used up is kept and checked when there is budget again | T-1.4, T-5.4 |
 | N-6 | Nobody is told without the BA | Only Post writes comments to Jira, and only Load Sample Data creates tickets. Nobody is @mentioned unless the BA ticked them | T-6.3, T-6.9 |
@@ -120,9 +120,9 @@ erDiagram
 | Entity | Key | Holds | Written in |
 | --- | --- | --- | --- |
 | Page record | `page:<pageId>` | its space (§6 Q8), title, status, ready version, who marked it ready and when, its functions, its draft | U1, U3, U5, U6 |
-| Function | inside the page record | name, purpose, its Jira ticket (from the page's own links). A doc can have several (Figma version 18) | U3 (AI), U6 |
+| Function | inside the page record | name, what it does, its Jira tickets (from the page's own links; how many: §6 Q17). A doc can have several functions (Figma version 18). A function is known by its page and its name (Shapes S1, S2) | U3 (AI), U6 |
 | Row | inside a function | table, field (empty when the doc names only the table), letters C/R/U/D, another name the doc uses | U3 (AI), U6 |
-| Draft | inside the page record | versions from → to, editor, time; the AI's headline and before → after rows; the doc's functions after the change; Functions Affected (from the matrix) with the AI's line and check; Maybe Affected (the AI's guess); the people (from Jira); the tickets already posted | U1, U5, U6 |
+| Draft | inside the page record | versions from → to, editor, time; the AI's headline and before → after rows, each naming its field (Shapes S4); the doc's functions after the change; Functions Affected (from the matrix) with the AI's line and check; Maybe Affected (the AI's guess); the people (from Jira); the tickets already posted | U1, U5, U6 |
 | Change log row | `change:<time>:<pageId>` | its space, when, doc, versions, headline, why, who decided, tickets told, Posted or Nobody Told | U6 |
 | Question | `question:<id>` | its space, the AI's words, its doc (or its table, for a CRUD Check gap), when it was written | U4, U9 |
 | Answer | `answer:<questionId>` | Waiting / Answered / Comes in a Later Doc / Not Needed, asked on, closed on, the client's answer | built in 3.78; one key each from U4 |
@@ -135,6 +135,19 @@ erDiagram
 - **Prototype keys that go:** `flags` (U7), `sampleLoaded` (U2), `changeLog` (U6, becomes `change:` keys), `answers` and `answered` (U4, become `answer:` keys).
 - A record saved in an older shape counts as not learned, as today (`current()` in `src/resolvers/index.ts`).
 
+### Shapes for any project (22 Nov, U0)
+
+The sample has one function per doc, one ticket per function, and a demo change that touches one field. Real projects don't, so the data follows these rules. Each unit that rebuilds a part follows them; the prototype still has the sample's shape (last column). No built page changes because of them: the two spots that may look different (S5, S6) are drawn for Laras first.
+
+| # | Rule | Unit | The prototype today |
+| --- | --- | --- | --- |
+| S1 | A doc can have several functions | U3 (AC-3.1) | one function per page record |
+| S2 | A function is known by its page and its name, not by its name alone: two docs can both have a "Search" | U3 (AC-3.11) | `buildMatrix` keys functions by name, so one of two same-named functions disappears |
+| S3 | The AI reads any doc layout: plain prose, user stories, tables, Confluence's own templates, not only the sample's Purpose / Steps / Field table / Rules. "What It Does" is the AI's one line about the function | U3 (AC-3.12) | `purpose` is "one line from the doc's Purpose" |
+| S4 | A change can touch several fields in several tables. Each What Changed row names its field ("Phone number · Required: No → Yes"), and the matrix lookup runs for every changed field | U5 (AC-5.8) | rows say "Required: No → Yes"; one `change.data` per draft |
+| S5 | An affected function keeps every letter it has on the changed data (for example reads and updates it). How its row shows two letters is drawn for Laras first | U5 (AC-5.9) | one letter per affected function |
+| S6 | How many Jira tickets a function has (none, one or several): §6 Q17 | U3, U6 | one ticket per function, and the ticket key is the function's ID |
+
 ## 4. Build phases and units
 
 *P5, 21 Nov 2026. The workflow's `/to-tickets` skill isn't installed, so the units use the workflow's own format (P5a).*
@@ -145,7 +158,8 @@ erDiagram
 3. **The AI writes every sentence about the docs** (§1 rule 3). The app stores, connects, counts and shows. The sure Functions Affected come from a lookup in the matrix, never from the AI.
 4. Every AI call goes through one function: it checks the site's budget first and adds the real cost after (from U3). AI work runs on a Forge queue, and the screen asks for the result every few seconds (Forge's 25 s limit).
 5. Design for real data: check every screen with 0, 1 and 1,000 items (fields, functions, docs, people).
-6. Unit tests mock Forge (`@forge/api`, `@forge/bridge`, `@forge/kvs`, and `@forge/llm` and `@forge/events` once they're added). Browser tests run on the developer site, in the Clinic Booking space.
+6. Unit tests mock Forge (`@forge/api`, `@forge/bridge`, `@forge/kvs`, and `@forge/llm` and `@forge/events` once they're added). Browser tests run on the developer site, in the sample's space. No test names the sample: unit tests make up their own examples, and browser tests take their expected answers from the sample's file (today docs/EXAMPLE-PROJECT.md) (docs/TESTS.md, How the tests run).
+7. Follow §3 Shapes for any project: nothing is shaped around the sample's counts (one function per doc, one ticket per function, one field per change).
 
 ### Build phases
 
@@ -154,7 +168,7 @@ erDiagram
 | A. Setup | U0 | `npm test` and GitHub Actions are green |
 | B. Real pages and tickets | U1, U2 | Load Sample Data makes the linked pages and tickets. Editing a ready page turns it into "Change to Review" with the real versions |
 | C. Learn with the AI | U3, U4 | Mark the sample docs ready: the AI learns them, and the matrix, dictionary, function list, CRUD Check and questions are real |
-| D. Find, Review, Tell | U5, U6, U9 | Edit Register patient: See the Change finds Send reminder SMS, Post puts one comment on each ticket in Jira, and the AI checks the open questions against the change |
+| D. Find, Review, Tell | U5, U6, U9 | Make the sample's demo change: See the Change finds the function nobody linked, Post puts one comment on each ticket in Jira, and the AI checks the open questions against the change |
 | E. Ready for a judge | U7 | Get Started on an empty space, nothing pretend anywhere. **Checkpoint: the golden path works end to end** |
 | F. After the core (Should) | U8, U10 | The Rovo agent; places that still say the old thing |
 | G. Only if time (Could) | U11, U12 | Apply a fix; fix a misread cell |
@@ -189,7 +203,7 @@ Then P7a test (Wed 16 – Fri 18 Dec, G6), P7b ship (Sat 19 – Sun 20 Dec, G7),
 Covers: none (every unit needs it)      Screens: none      Depends on: none      Est: 2h
 Acceptance (Given/When/Then):
 - AC-0.1 Given the repo, when `npm test` runs, then Vitest runs every test with `@forge/api`, `@forge/bridge`, `@forge/kvs` and `@forge/resolver` mocked, and all pass.
-- AC-0.2 Given the code already there, when the tests run, then `buildMatrix` gives the clinic matrix of docs/EXAMPLE-PROJECT.md §4 (gaps: Patient D and Appointment D), and `buildComment` gives the comment's parts in order, so a change to either fails a test.
+- AC-0.2 Given the code already there, when the tests run, then `buildMatrix` gives each function's letters per table in C R U D order, the gaps and the data dictionary, and `buildComment` gives the comment's parts in order, so a change to either fails a test. Each test makes up its own small example; no test uses the prepared sample docs (Laras, 21 Nov: they will change).
 - AC-0.3 Given a push to `main`, when GitHub Actions runs, then one job runs `npm ci`, the type check and `npm test` (plus `forge lint` if it runs without a login) and ends green.
 - AC-0.4 Given a new chat, when it reads AGENTS.md, then it finds the verified `npm test` command and the architecture: storage keys (§3), resolvers, triggers, queues, scopes and Forge variables.
 Tests: T-0.1 (unit), T-0.2 (unit), T-0.3 (CI), T-0.4 (review)
@@ -218,27 +232,29 @@ Acceptance (Given/When/Then):
 - AC-2.2 Given some or all of the sample pages or tickets already exist, when Load Sample Data is clicked again, then nothing is duplicated: only what's missing is made (US-32).
 - AC-2.3 Given the Jira project list, when it opens, then it shows the real projects the person can create tickets in.
 - AC-2.4 Given Jira or Confluence refuses part-way, when it stops, then the screen says so, and clicking again finishes the rest without duplicates.
-- AC-2.5 Given the developer site, where the 5 CLINIC pages and tickets already exist, when Load Sample Data runs in Clinic Booking, then it finds them and makes nothing new.
-- AC-2.6 Given the sample pages, then their words are the 5 pages on the developer site, copied as they are.
+- AC-2.5 Given a space and Jira project where the sample pages and tickets already exist, when Load Sample Data runs there, then it finds them and makes nothing new.
+- AC-2.6 Given the sample pages, then their words are the prepared docs Laras gives, copied as they are. The sample's pages are one list that Load Sample Data takes as input, so its unit tests use a made-up list, and swapping the sample changes nothing in the code but that list.
 Tests: T-2.1 (e2e, golden path, in a test space and project made with Laras's OK), T-2.2 (unit + e2e), T-2.3 (e2e), T-2.4 (unit), T-2.5 (e2e), T-2.6 (review)
 Open for this unit: who the sample tickets are assigned to (§6 Q9).
 
 ### U3 — Learn a doc with the AI  (Must · demo-critical)
 Covers: US-02, US-04, US-05, US-06, US-21, US-23, US-40, US-41      Screens: S-02, S-03, S-03b, S-05 (AI budget line, CRUD Matrix, Data Dictionary, Function List, CRUD Check)      Depends on: U1      Est: 5h
-Replaces: `learnedFor`, `docForTitle` and `DocKey` in `src/mock.ts`; the pretend budget ($0.18 + $0.09 a doc); the switches "The AI budget is used up", "The AI fails", "The AI finds nothing in the doc" and "Some docs are thin".
-Before it starts: the payment method is on the Developer Space (added 21 Nov). Check the Forge LLM docs, models and prices (new models were expected from 23 Nov).
+Replaces: `learnedFor`, `docForTitle` and `DocKey` in `src/mock.ts`; `buildMatrix`'s order by the sample's page titles (it moves to `src/matrix.ts`; the new order is Laras's call when U3 starts); the pretend budget ($0.18 + $0.09 a doc); the switches "The AI budget is used up", "The AI fails", "The AI finds nothing in the doc" and "Some docs are thin".
+Before it starts: the payment method is on the Developer Space (added 21 Nov). Check the Forge LLM docs, models and prices (new models were expected from 23 Nov). Ask Laras §6 Q17 (how many tickets a function has), with a drawing.
 Acceptance (Given/When/Then):
 - AC-3.1 Given a doc in Writing, when the BA clicks Mark as Ready → Yes, Read It, then the AI reads that version of the page (words and tables) with this space's project memory, and What the App Learned shows every function it found. Each function has its own Table · Field · What It Does table and its ticket (one block per function, Figma version 18: https://www.figma.com/design/jXwanS62F7wfBu8HgJVxUO?node-id=36-343).
-- AC-3.2 Given Register patient is learned, when Send reminder SMS is learned, then the AI links "patient mobile" to Patient · Phone number by itself (US-05), and the Data Dictionary shows it under Also Called.
+- AC-3.2 Given a learned doc that names a field, when a doc that calls the same field by another name is learned, then the AI links the two by itself (US-05), and the Data Dictionary shows the other name under Also Called (golden path today: "patient mobile" = Phone number).
 - AC-3.3 Given a page that links Jira tickets, when it is learned, then each function gets one of the page's own tickets. With none: "Linked ticket: —".
 - AC-3.4 Given What the App Learned, when the BA changes letters, removes a field and clicks Save, then exactly that is saved, with the version that was read, the BA's real name and the date. Cancel or closing the window saves nothing.
 - AC-3.5 Given the AI finds nothing, then "No Functions Found" shows. Given the AI fails or takes too long, then "Couldn't Read This Doc" with Try Again shows, and the doc stays in Writing.
 - AC-3.6 Given any AI call, when it ends, then its real cost is added to this site's spend for the month, and the line "AI used on this site this month: $x of $y" shows it. The cap y is a Forge variable per environment: $15 in development, $3 in production.
 - AC-3.7 Given the spend has reached the cap, when the BA clicks Mark as Ready, then "AI Budget Used Up" shows and no AI call is made.
 - AC-3.8 Given a doc that names its tables but no fields, when it is learned, then its rows are table-level, and the Data Dictionary shows "Not described in the doc" (DESIGN §6b).
-- AC-3.9 Given the 5 sample docs, when the cheaper and the stronger model each read them once, then the pick and the cost per reading are written in §5 (§6 Q3).
-- AC-3.10 Given the 5 sample docs learned, when the CRUD Matrix, Data Dictionary, Function List and CRUD Check open, then the gaps are Patient D and Appointment D, and Send reminder SMS reads the phone number (docs/EXAMPLE-PROJECT.md §4; the AI's own words may differ).
-Tests: T-3.1 (e2e, golden path), T-3.2 (e2e, golden path), T-3.3 (unit), T-3.4 (e2e), T-3.5 (unit), T-3.6 (unit + e2e), T-3.7 (unit), T-3.8 (unit), T-3.9 (review), T-3.10 (e2e, golden path)
+- AC-3.9 Given the sample docs, when the cheaper and the stronger model each read them once, then the pick and the cost per reading are written in §5 (§6 Q3).
+- AC-3.10 Given every sample doc learned, when the CRUD Matrix, Data Dictionary, Function List and CRUD Check open, then they show the key points written in the sample's file (today docs/EXAMPLE-PROJECT.md): its gaps, and the field the unlinked doc calls by another name. Other cells may differ where the AI reads a doc another way.
+- AC-3.11 (Shapes S2) Given two docs that each have a function with the same name, when both are learned, then both stay in the CRUD Matrix, Function List and Data Dictionary; neither replaces the other.
+- AC-3.12 (Shapes S3) Given a doc that isn't laid out like the sample (for example plain prose, or a page made from Confluence's Product Requirements template), when it is learned, then the AI finds its functions and the data each one uses. Tried on a test page made with Laras's OK.
+Tests: T-3.1 (e2e, golden path), T-3.2 (e2e, golden path), T-3.3 (unit), T-3.4 (e2e), T-3.5 (unit), T-3.6 (unit + e2e), T-3.7 (unit), T-3.8 (unit), T-3.9 (review), T-3.10 (e2e, golden path), T-3.11 (unit), T-3.12 (e2e)
 If it doesn't fit one chat, split it here: (a) the reading, the budget and Save; (b) one block per function.
 
 ### U4 — The AI's questions at Learn  (Must · demo-critical, golden path step 4)
@@ -257,13 +273,15 @@ Covers: US-08, US-09, US-13 (the AI part), US-16, US-41      Screens: S-04 secti
 Replaces: `draftFor` (the same phone-number change on every edit); "The AI fails" for edits.
 Acceptance (Given/When/Then):
 - AC-5.1 Given an edit to a ready doc (U1), when the check runs, then What Changed shows the AI's headline and before → after rows from the two real versions, in the one format every edit gets. An edit that changes nothing in meaning has 0 functions affected.
-- AC-5.2 Given the data the change touches, when the app looks down this space's matrix, then Functions Affected lists every learned function that uses that data (by field, by another name the AI linked, or by table for table-level rows), with its ticket and letter, including functions nobody linked. Golden path: Phone number → Register patient, Edit patient profile, Send reminder SMS.
-- AC-5.3 Given each affected function, then the AI writes what the change may mean for it and what to check, knowing the whole project. Maybe Affected holds the AI's guesses, each with how it relates (golden path: Book appointment).
+- AC-5.2 Given the data the change touches, when the app looks down this space's matrix, then Functions Affected lists every learned function that uses that data (by field, by another name the AI linked, or by table for table-level rows), with its ticket and letters, including functions nobody linked. The sample's demo change finds the Functions Affected written in its file (golden path today: Phone number → Register patient, Edit patient profile, Send reminder SMS).
+- AC-5.3 Given each affected function, then the AI writes what the change may mean for it and what to check, knowing the whole project. Maybe Affected holds the AI's guesses, each with how it relates.
 - AC-5.4 Given the AI fails, then the status is "Couldn't Check the Edit", and Try Again runs the check again. Given the budget is used up (before or between the AI calls), then the status is "AI Budget Used Up", the edit is kept, and it is checked when Mise en Place next opens with budget left (decision, 19 Nov; §6 Q6).
 - AC-5.5 Given a second edit before the BA decides, when the check runs, then it reads from the ready version to the newest one and replaces the draft (US-16).
 - AC-5.6 Given the check, then the same AI answer also gives what the doc says after the change (its functions and rows), kept with the draft for U6 (US-13), with no extra AI call.
 - AC-5.7 Given the golden path's change, when it is checked, then its cost is written in §5, and the whole golden path stays under $0.50 (N-3).
-Tests: T-5.1 (e2e, golden path), T-5.2 (unit + e2e, golden path), T-5.3 (e2e, golden path), T-5.4 (unit), T-5.5 (unit + e2e), T-5.6 (unit), T-5.7 (review)
+- AC-5.8 (Shapes S4) Given an edit that changes several fields, in one table or more, when it is checked, then each What Changed row names its field, and Functions Affected covers every changed field.
+- AC-5.9 (Shapes S5) Given an affected function that does several things with the changed field (for example reads and updates it), then its row keeps all its letters. The row is drawn for Laras first and built after her yes.
+Tests: T-5.1 (e2e, golden path), T-5.2 (unit + e2e, golden path), T-5.3 (e2e, golden path), T-5.4 (unit), T-5.5 (unit + e2e), T-5.6 (unit), T-5.7 (review), T-5.8 (unit), T-5.9 (unit + review)
 How it works: two AI calls per change. (1) The two versions → what changed and what the doc now says. (2) The app's matrix lookup gives the sure functions → the AI writes a line and a check for each, plus Maybe Affected. (§1 rule 3: the sure list comes from the lookup.)
 
 ### U6 — Post to Jira, and the matrix follows the doc  (Must · demo-critical)
@@ -279,7 +297,7 @@ Acceptance (Given/When/Then):
 - AC-6.7 Given Decide Later, then nothing is posted or learned, and the draft waits in Docs in This Space.
 - AC-6.8 Given Traceability and the Function List, then People on the Ticket and Owner are real people. Each Change Log row is stored under its own key with its space (works with 1,000 rows), and the Change Log shows only this space's rows.
 - AC-6.9 Given the BA removed a function and added a Maybe Affected, when posting, then exactly the tickets left in the list get the comment, and each comment's "Also affected" matches them.
-Tests: T-6.1 (e2e), T-6.2 (review + e2e), T-6.3 (e2e, golden path: open CLINIC-4 in Jira), T-6.4 (unit), T-6.5 (unit + e2e, golden path), T-6.6 (unit), T-6.7 (e2e), T-6.8 (unit + e2e), T-6.9 (unit), T-6.10 (unit)
+Tests: T-6.1 (e2e), T-6.2 (review + e2e), T-6.3 (e2e, golden path: open the unlinked function's ticket in Jira), T-6.4 (unit), T-6.5 (unit + e2e, golden path), T-6.6 (unit), T-6.7 (e2e), T-6.8 (unit + e2e), T-6.9 (unit), T-6.10 (unit)
 
 ### U7 — Ready for a judge: nothing pretend  (Must · demo-critical)
 Covers: US-17, US-18, US-31, and a last check of every screen      Screens: S-05 Get Started, all      Depends on: U2, U3, U4, U5, U6, U9      Est: 3h
@@ -296,7 +314,7 @@ Checkpoint: when U7 is accepted, the golden path works end to end (workflow P6 s
 Covers: US-50      Screens: S-07      Depends on: U6      Est: 3h
 Before it starts: check that the agent's actions can read the app's storage (the app is installed on Confluence and Jira).
 Acceptance (Given/When/Then):
-- AC-8.1 Given Rovo chat on the developer site, when someone asks the Mise en Place agent "Does the phone-number change touch my function?", then it answers from the matrix and the change log, with links to the pages and tickets.
+- AC-8.1 Given Rovo chat on the developer site, when someone asks the Mise en Place agent whether a change touches their function (golden path today: "Does the phone-number change touch my function?"), then it answers from the matrix and the change log, with links to the pages and tickets.
 - AC-8.2 Given a question the matrix can't answer, then the agent says it doesn't know and names who marked the doc ready.
 - AC-8.3 Given the agent's actions, then they only read: none changes a doc, the matrix or a ticket.
 - AC-8.4 Given a site without Rovo, then the rest of the app works the same.
@@ -386,6 +404,10 @@ Should: US-50 → U8, US-52 → U10. Could: US-53 → U11, US-54 → U12. Remove
 | 2026-11-21 | The setup instructions say "Use one Confluence space per project"; a project as one part of a shared space is a Won't for now | Research round 10 (DESIGN §5): common and suggested by Atlassian, but some teams keep several projects in one space. Laras: "do it, so we wont forget" |
 | 2026-11-21 | US-51 (the AI's questions) is a Must: U4 and U9 are in the core | Laras: "it's what we're going to build, it's the heart of everything" |
 | 2026-11-21 | The app is installed on the developer site's Jira too (development) | Needed before U2; Laras asked Claude to do it |
+| 2026-11-21 | G5 passed: the build plan (§2–§6) and the test plan (docs/TESTS.md) approved; P6 starts with U0 | Laras: "G5 passed" |
+| 2026-11-21 | Tests never use the prepared sample docs (the clinic pages, tickets, names): each test makes up its own small example. AC-0.2 changed to match | Laras: "im going to use another prepared docs"; tests tied to the sample would fail when it changes |
+| 2026-11-21 | The test plan and the acceptance criteria name no sample: browser tests take their expected answers from the sample's file (today docs/EXAMPLE-PROJECT.md); any sample needs a field with another name in an unlinked doc, a gap, and a demo change that touches the unlinked function | Laras: "yes please" to Claude's check of what was still tied to the clinic sample |
+| 2026-11-22 | Shapes for any project (§3, S1–S6): several functions per doc, a function known by its page and its name, any doc layout, several fields per change (each What Changed row names its field), all letters kept; how many tickets a function has is §6 Q17. New AC-3.11, AC-3.12, AC-5.8, AC-5.9; AC-3.10 checks only the key points in the sample's file. The 19 Nov idea and logic files are marked as history (the plan wins) | Laras: "Yes, make them", after Claude found the docs still shaped by the sample (one function per doc, one ticket per function, one field per change). No built page changes; the two spots that may look different (S5, Q17) are drawn first |
 
 ## 6. Open questions
 
@@ -409,3 +431,4 @@ Should: US-50 → U8, US-52 → U10. Could: US-53 → U11, US-54 → U12. Remove
 | 14 | Test the install link on a second site early, right after U7, instead of in P7 | Yes, once: it checks that Forge LLM and an install on both Confluence and Jira work for a judge, 12 days before P7 | U7 |
 | 15 | Edits to the old-thing pages joining the same draft (logic §7, step 4) | Not now | U10 |
 | 16 | Rovo chat is for the whole site: how does the agent know which space (project) a question is about? | It answers from the space whose docs match the question, names that space, and asks when two spaces match | U8 |
+| 17 | How many Jira tickets a function has (Shapes S6). Today: one per function, and its key is the function's ID (Function List, See the Change). A function with none already shows "Linked ticket: —" and "No Jira Ticket", but See the Change can't tell anyone for it | A function keeps every ticket its page links for it, and Post tells all of them. The Function List, Traceability, "Linked ticket" and See the Change show them all. Drawn for Laras first | U3 (the data), U6 (posting) |

@@ -7,7 +7,7 @@ Deadline: Wed 23 Dec 2026, 03:00 WIB (Tue 22 Dec, 12:00 PST). Aim to submit Mon 
 
 - Workflow: `HACKATHON-WORKFLOW-V14.md` (gitignored; V14 since 20 Nov).
 - Brief: `internal/codegeist-2026.md`. Where the two disagree on stack, deploy or testing, **brief §10 wins**.
-- The idea: `internal/codegeist-2026-final-idea.md`, and the logic of every step: `internal/codegeist-2026-logic.md`.
+- The idea: `internal/codegeist-2026-final-idea.md`, and the logic of every step: `internal/codegeist-2026-logic.md`. Both are from 19 Nov, before the plan: where they disagree with docs/PLAN.md, the plan wins.
 - Progress: `PROGRESS.md`. Plan, units and decisions log: `docs/PLAN.md`. Test plan: `docs/TESTS.md`.
 
 ## Stack (brief §10)
@@ -23,6 +23,7 @@ Deadline: Wed 23 Dec 2026, 03:00 WIB (Tue 22 Dec, 12:00 PST). Aim to submit Mon 
 
 - **One space is one project (US-25).** Everything in Mise en Place belongs to its space: the docs, what the app learned (matrix, dictionary, function list, traceability, CRUD Check), the questions, the change log, the sample data, and what the AI reads and finds. Another project never mixes in or gets flagged by a change. Only the AI budget is per site. The setup instructions (README, P7) must say: "Use one Confluence space per project." (DESIGN §5, round 10; test T-P7.7.)
 - **AI budget cap per site, per month (a Forge variable per environment):** $15 on the developer site (development), $3 on each judge's site (production). It shows in the app page's top line: "AI used on this site this month: $x of $y".
+- **Shapes for any project (docs/PLAN.md §3):** the sample has one function per doc, one ticket per function and a demo change to one field; real projects don't. A doc can have several functions; a function is known by its page and its name; the AI reads any doc layout; a change can touch several fields, and each What Changed row names its field; an affected function keeps all its letters; how many tickets a function has is PLAN §6 Q17. Never shape data or a screen around the sample's counts.
 
 ## Accounts and sites
 
@@ -42,11 +43,58 @@ Deadline: Wed 23 Dec 2026, 03:00 WIB (Tue 22 Dec, 12:00 PST). Aim to submit Mon 
 - Installed: Node 24.22.1, Forge CLI 15.1.0, gitleaks 8.30.1.
 - Pre-commit hook: `.git/hooks/pre-commit` runs `gitleaks git --pre-commit --redact --staged --verbose`. Never skip it.
 - From the agent's shell, Forge runs through cmd: `cmd //c "forge <command>" < /dev/null`.
-- Type check: `npx tsc -p . --noEmit` (`tsconfig.json` must not set `noEmit`: Forge's bundler needs output).
+- Tests: `npm test` (Vitest 5, `vitest run`). Tests live in `test/`. `test/setup.ts` mocks `@forge/kvs` (in memory, emptied before each test), `@forge/api` (`requestConfluence` / `requestJira` are `vi.fn()`; each test sets the answer) and `@forge/bridge`. `@forge/resolver` runs as it is (it only routes calls); `test/resolvers.test.ts` shows how to call a resolver like a screen does. Add `@forge/llm` and `@forge/events` mocks to `test/setup.ts` when U1/U3 add those packages.
+- **Tests never use the prepared sample docs** (the clinic pages, tickets, people in `src/mock.ts` or docs/EXAMPLE-PROJECT.md). Laras will change the sample. Each test makes up its own small example; browser tests on the site are the only place the sample is used.
+- Before every unit report and commit: `npx tsc -p . --noEmit`, `npm test` and `forge lint` all pass.
+- GitHub Actions: `.github/workflows/test.yml`, one job on pushes to `main`: `npm ci`, type check, `npm test`. **No `forge lint` in CI:** the Forge CLI needs a login for every command except a few, and `lint` isn't one of them (checked in the CLI's code, 21 Nov). It runs locally instead.
+- Type check: `npx tsc -p . --noEmit` (covers `src` and `test`; `tsconfig.json` must not set `noEmit`: Forge's bundler needs output).
 - Lint: `forge lint`.
 - Deploy: `forge deploy --non-interactive -e development`.
 - Install (done once): `forge install --non-interactive --site one-atlas-omwr.atlassian.net --product confluence -e development`. The first try failed with an unexpected error; the second worked.
 - Forge's own AI guidance from the template (UI Kit component list, no `<div>`, `DynamicTable` not `Table`): `internal/forge-template-AGENTS.md`.
+
+## Architecture (U0, 21 Nov 2026)
+
+What each unit builds into. "Now" is in the code; the rest is planned, with the unit that adds it. Check each Forge detail (scope, event, limit) in the docs when its unit starts.
+
+**Files**
+- `src/index.ts`: the entry points the manifest names (`handler`, `bylineProps`; later the trigger and the queue worker).
+- `src/resolvers/index.ts`: every call a screen makes with `invoke()`. The screens never call Confluence, Jira or the AI themselves.
+- `src/store.ts`: the only file that reads or writes Forge storage (keys below).
+- `src/types.ts`: the shapes the resolvers and screens share. `src/comment.ts`: the Jira comment (`buildComment`).
+- `src/mock.ts`: prototype data. Each unit deletes the part it replaces; it is gone after U7. `buildMatrix` is real logic that lives there for now: U3 moves it to `src/matrix.ts` and drops its sort by the sample titles (any company's docs, not the clinic's order); it also keys functions by their page and name, not by name alone (PLAN §3, Shapes S2).
+- Planned: `src/ai.ts` (U3): the one function every AI call goes through. It checks this month's spend against the cap, calls Forge LLM, and adds the real cost. `src/events.ts` (U1): the page-updated trigger. `src/worker.ts` (U3): the queue consumer that does the AI work.
+- `src/frontend/*.tsx`: UI Kit screens (Shared components below).
+
+**Storage keys** (Forge KVS, one key per record, docs/PLAN.md §3). Every record except `spend:` carries its `spaceId` (one space is one project, US-25).
+
+| Key | Holds | Now / unit |
+| --- | --- | --- |
+| `page:<pageId>` | the page record: space, title, status, ready version, who and when, its functions (rows), its draft | now (no space yet: U1 adds it) |
+| `pages` | the list of page ids | now; U1 replaces it with a key-prefix query on `page:` (a list grows with the project, N-9) |
+| `change:<time>:<pageId>` | one Change Log row | U6 (replaces `changeLog`) |
+| `question:<id>` · `answer:<questionId>` | one AI question · what the BA did with it | U4 (replace `answers`) |
+| `job:<pageId>` | one AI job: learn or change; waiting / done / failed; the result | U3, U5 |
+| `spend:<yyyy-mm>` | dollars spent on this site this month | U3 |
+| `notReq` | page ids in Not Requirement Specs | now; U1 adds the space |
+| `sample:<spaceId>` | the Jira project picked, the pages and tickets made | U2 (replaces `sampleLoaded`) |
+| `flags`, `sampleLoaded`, `changeLog`, `answers`, `answered` | prototype keys | go in U2, U4, U6, U7 |
+
+**Resolvers** (screen calls, `src/resolvers/index.ts`)
+- Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; prototype only: `setFlags`, `pretendEdit`, `resetPage`, `resetAll` (gone in U7; `resetAll` stays in development only).
+- Planned: `readPage` and the change check put a job on the queue and return at once; the screen calls `getJob` every few seconds until it is done (U3, U5; Forge's 25 s limit, N-2). Jira project list for Load Sample Data (U2).
+
+**Triggers** (U1): `trigger` module on `avi:confluence:updated:page`. It acts only on a page whose record is Ready (or already has a change to review); Writing and Not Requirement Specs pages are left alone. `listDocs` also compares each ready page's version, so an edit whose event never came is still found (N-5).
+
+**Queue** (U3): one Forge async-events queue for AI jobs, with a `consumer` module pointing at the worker function (`timeoutSeconds` up to 900; a job must end within 3 minutes, N-2).
+
+**AI** (U3): `@forge/llm` (`chat`), with the manifest's `llm` module (`model: [claude]`). Adding it is a major version: existing installs must approve it. Text only. Every call goes through `src/ai.ts`.
+
+**Scopes**: now `storage:app`, `read:page:confluence`. Planned: Confluence `write:page:confluence` (U2 sample pages), the Confluence user read scope for real names (U3); Jira `read:jira-work` (tickets, watchers, history), `write:jira-work` (U2 tickets, U6 comments), `read:jira-user` (U6 people). Each new scope needs `forge install --upgrade` on the developer site.
+
+**Forge variables**: `AI_CAP_USD`, the AI cap per site per month: `15` in development, `3` in production (`forge variables set -e <env> AI_CAP_USD <n>`, set in U3). Not a secret. No other variables or secrets so far.
+
+**No outside hosts**: the manifest has no `external` fetch; doc text goes only to Forge LLM (N-10).
 
 ## Rules (copied from the workflow)
 

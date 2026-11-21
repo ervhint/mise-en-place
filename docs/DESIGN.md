@@ -19,7 +19,7 @@ Marks used below:
 | US-01 ★ | As a BA, I want to see my doc's state under the page title (for example "Writing" or "Ready, Watching for Changes"), so that I know what the app is doing without opening anything. *(Changed 20 Nov, chat 07: no fixed numbers.)* | Must |
 | US-02 ★ | As a BA, I want to mark a published doc as ready with one click and a confirm, so that the app learns it only when I say it's done. | Must |
 | US-03 | ~~As a BA, I want the app to tell me it is reading the doc with AI and about how long it takes, so that I know why I'm waiting.~~ *(Removed 20 Nov, chat 07: Laras. The reading step still says "Reading … with AI".)* | Removed |
-| US-04 ★ | As a BA, I want to see what the AI learned from my doc (its function and the fields it creates, reads, updates or deletes), and change what it does with a field or remove the field before I save, so that the matrix only holds what I checked. *(Changed 20 Nov, chat 07: matches the app; rules and "where each is written" were removed.)* | Must |
+| US-04 ★ | As a BA, I want to see what the AI learned from my doc (its functions, and the fields each one creates, reads, updates or deletes), and change what it does with a field or remove the field before I save, so that the matrix only holds what I checked. *(Changed 20 Nov, chat 07: matches the app; rules and "where each is written" were removed.)* *(22 Nov, U0: "its functions": a doc can have several, Figma version 18; PLAN §3 Shapes S1.)* | Must |
 | US-05 ★ | As a BA, I want the AI to link two names for the same data by itself ("patient mobile" = Phone number) and show it in the Data Dictionary's "Also Called", so that a function using another name isn't missed later. *(Changed 20 Nov, chat 06: no question box; a wrong link is removed in See the Change.)* | Must |
 | US-06 ★ | As a BA, I want a page that shows the gaps in my docs (for each table, what no function creates, reads, updates or deletes yet), so that I know whether I'm missing something. *(Changed 20 Nov, chat 07: one page for all the gaps, the CRUD Check page; Laras: the Learn window was too crowded.)* *(21 Nov, chat 08: the AI's questions moved to their own page, Questions From the AI (US-51); the CRUD Check page is the CRUD table only. 3.82: each gap is also a question there, linked back to the CRUD Check.)* | Must |
 | US-07 | ~~As a BA, I want to pick a Jira ticket when my doc has none linked, so that the app knows where to post later.~~ *(Removed 20 Nov, chat 07: Laras, for now. She'd rather the ticket link live in Confluence itself.)* | Removed |
@@ -66,7 +66,7 @@ Marks used below:
 
 | ID | Story | MoSCoW |
 | --- | --- | --- |
-| US-50 | As anyone on the team, I want to ask the app's Rovo agent "Does the phone-number change touch my function?" and get an answer with links, so that I don't have to ask the BA. | Should |
+| US-50 | As anyone on the team, I want to ask the app's Rovo agent whether a change touches my function (for example "Does the phone-number change touch my function?") and get an answer with links, so that I don't have to ask the BA. | Should |
 | US-51 | As a BA, I want the AI, knowing the whole project, to turn the gaps in my docs and what my docs don't say yet into questions, and to keep track of what I do with each one ("Ask the Client", "Comes in a Later Doc", "Not Needed", the client's answer), with "waiting for the client" shown on the affected tickets, so that nothing is missed. *(20 Nov, chat 07: the AI adds questions about what the docs don't say. 21 Nov, chat 08, Figma version 22: their own page, Docs → Questions From the AI, in three sections, New · Waiting for the Client · Closed; nothing disappears; the client's answer is typed in a window and seen again with "See the Answer"; Move Back. Built in 3.78–3.81. 3.82: each CRUD Check gap is a question too, written by the AI (mock text until P6), with a "CRUD Check" link back to its table; the AI doesn't ask the same thing twice. Not built: "waiting for the client" on the tickets; the AI re-checking the questions when a doc changes (a change can answer one or fill a gap) (P6).)* *(21 Nov, P5: Must. Laras: "it's what we're going to build, it's the heart of everything".)* | Must |
 | US-52 | As a BA, I want a list of places in the ready docs that still say the old thing, with a link and a suggested fix, so that I can tidy them up. | Should |
 | US-53 | As a BA, I want to click "Apply" on a simple fix, so that the app writes it into the page for me. | Could |
@@ -82,9 +82,9 @@ Marks used below:
 | --- | --- | --- | --- |
 | S-01 | **Status under the page title** ("Mise en Place: <status>") and its **status window**: every status and what it means, plus "Open This Doc in Mise en Place" | `confluence:contentBylineItem` (window: a modal) | US-01, US-18, US-41 |
 | S-02 | **Is This Doc Ready?** | the doc window, opened by Mark as Ready in Docs in This Space | US-02 |
-| S-03 | **What the App Learned** (function + Table · Field · What It Does, "Learned by the AI") | same window, after the AI reading | US-04, US-05 |
+| S-03 | **What the App Learned** (one block per function: Table · Field · What It Does, "Learned by the AI") | same window, after the AI reading | US-04, US-05 |
 | S-03b | **Ready window** (what the app knows about a ready doc + "See in Data Dictionary") | the doc window, opened by See What It Learned | US-04, US-21 |
-| S-04 | **See the Change** (the hero view): What Changed · Functions Affected + Maybe Affected · Why · Who Is Informed · example comment · Tell Nobody / Decide Later / Post to N Jira Tickets; then Posting · Posted · Posted on 2 of 3 | the doc window, opened by See the Change | US-08 – US-16 |
+| S-04 | **See the Change** (the hero view): What Changed · Functions Affected + Maybe Affected · Why · Who Is Informed · example comment · Tell Nobody / Decide Later / Post to N Jira Tickets; then Posting · Posted · Posted on X of N | the doc window, opened by See the Change | US-08 – US-16 |
 | S-05 | **App page** with its own menu. *Docs:* Docs in This Space (+ Not Requirement Specs), Questions From the AI (+ "Add the Client's Answer" and "The Client's Answer" windows). *What the App Has Learned:* CRUD Matrix, Data Dictionary, Function List, Traceability, CRUD Check, Change Log. *Try It:* Get Started, Prototype Controls (P4 only). The AI budget line on top | `confluence:spacePage` | US-06, US-17, US-18, US-19, US-21, US-23, US-24, US-25, US-30, US-31, US-32, US-40, US-41, US-51 |
 | S-06 | **Jira comment** (not our screen; we design its words, `src/comment.ts`) | a Jira comment posted by the app | US-20 |
 | S-07 | **Rovo agent** (Rovo's own chat; we write the instructions and actions) | `rovo:agent` | US-50 |
@@ -97,7 +97,7 @@ Not built yet (Should/Could): "waiting for the client" on the tickets (US-51), o
 | --- | --- |
 | S-01 | Writing · Ready, Watching for Changes · Change to Review · AI Budget Used Up · Couldn't Check the Edit · Not a Requirement Spec |
 | S-02 / S-03 | Is This Doc Ready? · reading · What the App Learned · saved · No Functions Found · Couldn't Read This Doc · AI Budget Used Up. Closing while the AI reads = nothing saved |
-| S-04 | Draft (one format for every edit; an edit that touches nothing = 0 functions) · posting · Posted on N Tickets · Posted on 2 of 3 + Try Again · Kept for Later · Closed, Nobody Told |
+| S-04 | Draft (one format for every edit; an edit that touches nothing = 0 functions) · posting · Posted on N Tickets · Posted on X of N + Try Again · Kept for Later · Closed, Nobody Told |
 | S-05 | Nothing learned yet (opens on Get Started) · loading sample data · learned · search with no match · empty sections hidden in Questions From the AI |
 
 ---
@@ -137,7 +137,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     ED([Someone updates a ready page]) --> D7{Draft already open<br/>for this page?}
-    D7 -- yes --> UPD[Update the same draft, version 1 → 3]
+    D7 -- yes --> UPD[Update the same draft: ready version → newest]
     D7 -- no --> BUD2{AI budget left?}
     UPD --> BUD2
     BUD2 -- no --> OUT2["AI Budget Used Up<br/>the edit is kept for later"]
@@ -150,7 +150,7 @@ flowchart TD
     S04 -- "Tell Nobody" --> RELEARN
     S04 -- "Post to N Jira Tickets" --> POST[Post one comment per ticket + @mentions]
     POST --> D9{All tickets posted?}
-    D9 -- "some failed" --> PART["Posted on 2 of 3: Try Again"] -- "Try Again" --> POST
+    D9 -- "some failed" --> PART["Posted on X of N: Try Again"] -- "Try Again" --> POST
     D9 -- yes --> RELEARN["The app learns the new version (US-13)<br/>matrix, dictionary, gaps; open questions checked again<br/>+ a Change Log row"]
     RELEARN --> READY2["Ready, Watching for Changes"]
     POST -. "Jira notifies the people" .-> S06["S-06 Jira comment on each ticket"]
@@ -162,7 +162,7 @@ What isn't real in the prototype yet (P6): the AI reading, the change, the re-le
 
 ```mermaid
 flowchart LR
-    ANY([Anyone in Rovo chat]) -- "asks: Does the phone-number change touch my function?" --> S07[S-07 Rovo agent]
+    ANY([Anyone in Rovo chat]) -- "asks whether a change touches their function" --> S07[S-07 Rovo agent]
     S07 --> ACT[Read-only actions:<br/>matrix + change log]
     ACT --> D10{Found an answer?}
     D10 -- yes --> ANS[Answer with links to pages and tickets]

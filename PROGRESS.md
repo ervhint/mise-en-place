@@ -1,12 +1,12 @@
 # PROGRESS
 Hackathon: Codegeist 2026 · App: Mise en Place · Deadline: 2026-12-23 03:00 WIB (aim 2026-12-21) · Track: web2 (Atlassian Forge)
-Phase: P5 Build plan · Last gate passed: G4 (2026-11-21, prototype 3.84.0) · Waiting for user: yes, G5 (see "Next action": review docs/PLAN.md §2–§6 and docs/TESTS.md, then `continue` → P6 U0)
+Phase: P6 Build · Last gate passed: G5 (2026-11-21, Laras) · Waiting for user: no (U0 in progress)
 Golden path: docs/PLAN.md §1 (clinic example, agreed 2026-11-19) · Example project: docs/EXAMPLE-PROJECT.md · App: Forge development on the developer site (no localhost)
 Accounts: developer site one-atlas-omwr (expires 2027-02-12) · Developer Space `mise-en-place` (payment method added 21 Nov) · Forge app ID 69aa4cf1-a004-42d8-a189-364a12496433, development version 3.84.0 (21 Nov) · GitHub `ervhint/mise-en-place` (private, main pushed 21 Nov: e8d3b3b) · Devpost: joined · YouTube: Laras's own channel, later
 
 | Build phase | Unit | Status | Tests | Notes |
 | --- | --- | --- | --- | --- |
-| A Setup | U0 Test setup and architecture | todo | — | target 22 Nov · Opus 5.5 · high |
+| A Setup | U0 Test setup and architecture | ready-for-review | T-0.1 ✅ T-0.2 ✅ T-0.3 ⏭ (first push) T-0.4 ✅ | not committed yet · deployed 3.85.0 (no screen changed) |
 | B Real pages and tickets | U1 Notice real edits | todo | — | first real unit, no AI · 23 Nov |
 | B Real pages and tickets | U2 Load Sample Data | todo | — | the app is on the site's Jira (installed 21 Nov) · 24 Nov |
 | C Learn with the AI | U3 Learn a doc with the AI | todo | — | payment method added 21 Nov · 25–26 Nov |
@@ -22,7 +22,7 @@ Accounts: developer site one-atlas-omwr (expires 2027-02-12) · Developer Space 
 Decisions: docs/PLAN.md §5 · Design: docs/DESIGN.md · Laras's key words: internal/IDEA-GLIMPSES.md 56–62
 Blockers: none
 Stuck notes: none
-**Committed:** e8d3b3b on `main` (prototype 3.84.0), pushed 21 Nov. **Not committed since:** AGENTS.md, PROGRESS.md, docs/PLAN.md, docs/DESIGN.md and the new docs/TESTS.md (P5). A commit needs Laras's approval (rule 15: show the files, message and branch; gitleaks hook; no Claude attribution, rule 20).
+**Committed:** e8d3b3b on `main` (prototype 3.84.0) and 11af3f0 (P5: build plan and test plan), both pushed 21 Nov. A commit needs Laras's approval (rule 15: show the files, message and branch; gitleaks hook; no Claude attribution, rule 20).
 
 ## Where we are (chat 02, 19 Nov 2026)
 - **P1, G1** passed (chat 01-brief). **P2, G2** passed: 30 stories, 7 screens, Mermaid page flow (docs/DESIGN.md §1–§4).
@@ -126,7 +126,14 @@ Stuck notes: none
 - Laras should close the stuck Reddit tab in Chrome (the extension can't close it).
 
 ## Next action
-**Next chat starts here: G5** (21 Nov, the P5 chat). Laras may use a different Claude account: memory may be missing, so the rules below and AGENTS.md are the source.
+**G5 passed 21 Nov (Laras). P6 started: U0 Test setup and architecture** (chat 10, 21 Nov).
+- **U0 built, waiting for Laras's review and commit yes.** Vitest 5 (`npm test`, 9 tests on made-up examples: the matrix, gaps and dictionary, the Jira comment's parts in order, one resolver call with Forge mocked). GitHub Actions `.github/workflows/test.yml` (one job on `main`: `npm ci`, type check, `npm test`). `forge lint` isn't in CI: the Forge CLI needs a login for it. Architecture written in AGENTS.md. Type check, tests and `forge lint` pass; deployed 3.85.0.
+- **Laras, 21 Nov:** tests must never use the prepared sample docs ("im going to use another prepared docs"). The first version compared the clinic sample with docs/EXAMPLE-PROJECT.md §4; all tests now make up their own small examples. AC-0.2 changed (PLAN §5).
+- **Laras, 21 Nov ("yes please"):** the whole test plan and every acceptance criterion are untied from the clinic sample. Browser tests take their expected answers from the sample's file (today docs/EXAMPLE-PROJECT.md, note at its top). Load Sample Data gets the sample's page list as input (AC-2.6), so its unit tests use a made-up list. U3 removes buildMatrix's order by the sample titles; the new order is Laras's call then. Any new sample needs: a field called by another name in an unlinked doc, a gap, and a demo change that touches that function.
+- **Laras, 22 Nov ("Yes, make them"):** the docs were still shaped by the sample (one function per doc, one ticket per function, one field per change). Now: PLAN §3 "Shapes for any project" (S1–S6) and §4 rule 7; new AC-3.11, AC-3.12, AC-5.8, AC-5.9 with tests; PLAN §6 Q17 (how many tickets a function has: asked when U3 starts, drawn first). AC-3.10 and T-3.10 check only the key points in the sample's file. DESIGN.md: US-04 "its functions", "Posted on X of N", the Rovo question as an example. The 19 Nov idea and logic files are marked as history, and AGENTS.md says the plan wins (also a Shapes rule there). No built page changed; only a comment in `src/types.ts`.
+- **Next unit after U0 is committed:** U1 Notice real edits, in a new chat, on Sonnet 5.5 · medium.
+
+**Old note from the P5 chat (21 Nov), kept as history:** the next chat started at G5. Laras may use a different Claude account: memory may be missing, so the rules below and AGENTS.md are the source.
 - **P5 is drafted:** docs/PLAN.md §2 non-functional (N-1 to N-13), §3 data entities, §4 build phases and 13 units (U0–U12) with acceptance criteria, test IDs, order and calendar, §6 open questions (each with the unit that asks it). docs/TESTS.md is the test plan: every Must story and every acceptance criterion has a test. G4 is recorded as passed (PLAN §5, DESIGN §7).
 - **Decided in the P5 chat (Laras):** one space is one project, so everything in Mise en Place belongs to its space (new story US-25, also written in AGENTS.md "Product rules" so every chat sees it; PLAN §6 Q8). AI cap per site: $15 a month on the build site, $3 a month on each judge's site (PLAN §6 Q4); US-51 is a Must (U4 and U9 in the core, U9 before U7); the app is installed on the site's Jira (development). `to-tickets` is installed but only Laras can start it (`/to-tickets`); the units already follow its rules.
 - **Waiting for Laras at G5:** review both files. Then `continue` → P6, **U0 Test setup and architecture**, in a new chat, on Opus 5.5 · high.

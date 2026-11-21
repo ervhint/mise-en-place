@@ -5,22 +5,24 @@
 ## How the tests run
 
 - **unit:** Vitest, `npm test` on Laras's computer, with Forge mocked. GitHub Actions runs them again on `main`.
-- **e2e:** after `forge deploy`, Claude in Chrome on the developer site (https://one-atlas-omwr.atlassian.net), in the Clinic Booking space, after a hard reload (Ctrl+Shift+R). No localhost.
+- **e2e:** after `forge deploy`, Claude in Chrome on the developer site (https://one-atlas-omwr.atlassian.net), in the sample's space, after a hard reload (Ctrl+Shift+R). No localhost.
 - **golden:** a step of the golden path (PLAN §1). T-7.2 runs the whole path in one go.
 - **review:** read the code, the words or the log. Nothing runs.
 - **CI:** GitHub Actions.
 - **Results:** ✅ pass · ❌ fail · ⏭ not run yet. **Evidence:** a screenshot path in `internal/`, or one log line.
-- **Test data:** the 5 CLINIC pages and tickets (docs/EXAMPLE-PROJECT.md). Load Sample Data is tested in a new test space and Jira project, made only with Laras's OK.
+- **No test names the sample** (Laras, 21 Nov: the prepared docs will change). Unit tests make up their own small examples. Browser tests run on whatever sample is in use, and their expected answers (the key points: the gaps, the field with another name, the demo change and what it finds) are written once, in the sample's file (today docs/EXAMPLE-PROJECT.md). Swapping the sample changes that file, never this plan.
+- **Any sample needs, for the golden path:** (1) one field called by another name in a doc nobody linked to it; (2) at least one gap in the CRUD Check; (3) one demo change that touches that unlinked function.
+- **Test data:** the sample in use, on the developer site. Load Sample Data is tested in a new test space and Jira project, made only with Laras's OK.
 
 ## Units
 
 | ID | Covers | Type | Steps (short) | Expected | Result | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| T-0.1 | AC-0.1 | unit | `npm test` | every test runs with Forge mocked; all pass | ⏭ | |
-| T-0.2 | AC-0.2 | unit | `buildMatrix` on the 5 clinic docs; `buildComment` on the example draft | gaps are Patient D and Appointment D; the comment's parts come in order | ⏭ | |
-| T-0.3 | AC-0.3 | CI | push to `main` | one job: `npm ci`, type check, `npm test` (+ `forge lint`); green | ⏭ | |
-| T-0.4 | AC-0.4 | review | read AGENTS.md as a new chat would | the test command and the architecture are there | ⏭ | |
-| T-1.1 | AC-1.1, US-01, US-08 | e2e golden | mark Register patient ready; edit it in Confluence; Update; reload; open Docs in This Space | "Change to Review" under the title and in the list within a minute; See the Change's top line has the real versions, editor and time | ⏭ | |
+| T-0.1 | AC-0.1 | unit | `npm test` | every test runs with Forge mocked; all pass | ✅ | 21 Nov: 9/9 pass; `test/resolvers.test.ts` calls `listDocs` through the real resolver with storage and Confluence mocked |
+| T-0.2 | AC-0.2 | unit | `buildMatrix` and `buildComment` on small made-up examples (not the sample docs) | letters in C R U D order, the gaps, the dictionary; the comment's parts come in order | ✅ | 21 Nov: `test/matrix.test.ts`, `test/comment.test.ts` |
+| T-0.3 | AC-0.3 | CI | push to `main` | one job: `npm ci`, type check, `npm test` (+ `forge lint`); green | ⏭ | runs on the first push; `forge lint` left out (needs a login, AGENTS.md Commands). Same steps passed in a clean local copy |
+| T-0.4 | AC-0.4 | review | read AGENTS.md as a new chat would | the test command and the architecture are there | ✅ | 21 Nov: AGENTS.md Commands and Architecture |
+| T-1.1 | AC-1.1, US-01, US-08 | e2e golden | mark a sample doc ready; edit it in Confluence; Update; reload; open Docs in This Space | "Change to Review" under the title and in the list within a minute; See the Change's top line has the real versions, editor and time | ⏭ | |
 | T-1.2 | AC-1.2, US-16 | e2e | edit the same page again before deciding | still one draft: "version <ready> → <newest>" | ⏭ | |
 | T-1.3 | AC-1.3, US-18 | unit | send the edit event for a Writing page and for a Not Requirement Specs page | nothing stored; status unchanged | ⏭ | |
 | T-1.4 | AC-1.4, N-5 | unit + e2e | a ready page with a newer version and no event (mock); then a real big page | Docs in This Space finds the newer version; "Change to Review" | ⏭ | |
@@ -29,39 +31,43 @@
 | T-1.7 | AC-1.7, PLAN §6 Q2 | e2e | with Laras's OK: a ready test page over 200 kB; edit it | whether the event arrived is written in PLAN §5; T-1.4 catches it if not | ⏭ | |
 | T-1.8 | AC-1.8, US-25 | unit + e2e | learned docs in two spaces; open Mise en Place in one | Docs in This Space and every learned view show only that space's docs | ⏭ | |
 | T-2.1 | AC-2.1, US-30 | e2e golden | test space and project (Laras's OK): Get Started → pick the project → Load Sample Data | the sample pages and one ticket each, linked both ways, nothing learned; step 1 ticked | ⏭ | |
-| T-2.2 | AC-2.2, US-32 | unit + e2e | click Load Sample Data again; then delete one sample page and click again | nothing duplicated; only the missing page (and its ticket, if missing) is made | ⏭ | |
+| T-2.2 | AC-2.2, US-32 | unit + e2e | unit: a made-up list of 3 pages given to Load Sample Data; run twice, then with one page missing. e2e: click Load Sample Data again; then delete one sample page and click again | nothing duplicated; only the missing page (and its ticket, if missing) is made | ⏭ | |
 | T-2.3 | AC-2.3 | e2e | open the Jira project list | the site's real projects the person can create tickets in | ⏭ | |
-| T-2.4 | AC-2.4 | unit | Jira refuses the 3rd ticket (mock) | the screen says what was made; a second click finishes, no duplicates | ⏭ | |
-| T-2.5 | AC-2.5 | e2e | Load Sample Data in the Clinic Booking space | finds the 5 pages and CLINIC-1 to CLINIC-5; makes nothing | ⏭ | |
-| T-2.6 | AC-2.6 | review | compare the sample text with the 5 pages on the developer site | the same words | ⏭ | |
-| T-3.1 | AC-3.1, US-02, US-04 | e2e golden | Docs in This Space → Mark as Ready on Send reminder SMS → Yes, Read It | What the App Learned: one block per function, each with Table · Field · What It Does, its ticket and "Learned by the AI" | ⏭ | |
-| T-3.2 | AC-3.2, US-05 | e2e golden | learn Register patient, then Send reminder SMS | "patient mobile" is linked to Patient · Phone number; Data Dictionary → Also Called shows it | ⏭ | |
+| T-2.4 | AC-2.4 | unit | a made-up list of 3 pages; Jira refuses the 3rd ticket (mock) | the screen says what was made; a second click finishes, no duplicates | ⏭ | |
+| T-2.5 | AC-2.5 | e2e | Load Sample Data in a space where the sample is already there | finds every sample page and ticket; makes nothing | ⏭ | |
+| T-2.6 | AC-2.6 | review | compare the sample text in the code with the prepared docs Laras gave | the same words | ⏭ | |
+| T-3.1 | AC-3.1, US-02, US-04 | e2e golden | Docs in This Space → Mark as Ready on a sample doc → Yes, Read It | What the App Learned: one block per function, each with Table · Field · What It Does, its ticket and "Learned by the AI" | ⏭ | |
+| T-3.2 | AC-3.2, US-05 | e2e golden | learn the sample doc that names a field, then the one that calls it by another name (the sample's file (today docs/EXAMPLE-PROJECT.md)) | the AI links the two names to one field; Data Dictionary → Also Called shows it | ⏭ | |
 | T-3.3 | AC-3.3 | unit | page bodies with a Jira macro, with a `/browse/` link, and with no ticket | the tickets come from the page; none → "Linked ticket: —" | ⏭ | |
 | T-3.4 | AC-3.4, US-04 | e2e | change a letter, remove a field, Save; on another doc, Cancel | saved as changed, with the version read, the real name and the date; Cancel saves nothing | ⏭ | |
 | T-3.5 | AC-3.5, N-2 | unit | the AI returns nothing / fails / takes too long (mock) | No Functions Found / Couldn't Read This Doc with Try Again; the doc stays in Writing | ⏭ | |
 | T-3.6 | AC-3.6, US-40 | unit + e2e | one reading; open the app page | this month's spend grows by the call's cost; the budget line shows it | ⏭ | |
 | T-3.7 | AC-3.7, US-41, N-4 | unit | spend = cap; Mark as Ready | AI Budget Used Up; no AI call made | ⏭ | |
 | T-3.8 | AC-3.8 | unit | a doc that names tables only (mock AI answer) | table-level rows; Data Dictionary says "Not described in the doc" | ⏭ | |
-| T-3.9 | AC-3.9, N-3 | review | both models read the 5 sample docs once | the pick and the cost per reading are in PLAN §5 | ⏭ | |
-| T-3.10 | AC-3.10, US-06, US-21, US-23 | e2e golden | learn all 5 sample docs; open CRUD Matrix, Data Dictionary, Function List, CRUD Check | gaps are Patient D and Appointment D; Send reminder SMS reads the phone number | ⏭ | |
+| T-3.9 | AC-3.9, N-3 | review | both models read every sample doc once | the pick and the cost per reading are in PLAN §5 | ⏭ | |
+| T-3.10 | AC-3.10, US-06, US-21, US-23 | e2e golden | learn every sample doc; open CRUD Matrix, Data Dictionary, Function List, CRUD Check | the key points in the sample's file (today docs/EXAMPLE-PROJECT.md) show: its gaps, and the field the unlinked doc calls by another name. Other cells may differ | ⏭ | |
+| T-3.11 | AC-3.11, Shapes S2 | unit | two made-up docs, each with a function called "Search" | both stay in the CRUD Matrix, Function List and Data Dictionary | ⏭ | |
+| T-3.12 | AC-3.12, Shapes S3 | e2e | with Laras's OK: a test page in another layout (plain prose, or Confluence's Product Requirements template); Mark as Ready | the AI finds its functions and the data each one uses | ⏭ | |
 | T-4.1 | AC-4.1, US-51 | e2e golden | learn a sample doc; open Questions From the AI | the AI's questions are in New; "From the Doc" links the page | ⏭ | |
-| T-4.2 | AC-4.2, US-06 | e2e | after all 5 docs | gap questions link to the CRUD Check searched for their table; no question twice | ⏭ | |
+| T-4.2 | AC-4.2, US-06 | e2e | after every sample doc is learned | gap questions link to the CRUD Check searched for their table; no question twice | ⏭ | |
 | T-4.3 | AC-4.3 | unit | a question in Waiting; learn another doc | it stays in Waiting and isn't asked again | ⏭ | |
 | T-4.4 | AC-4.4, N-9 | unit | 1,000 questions and answers (mock storage) | one key each; 20 a page in each section | ⏭ | |
 | T-4.5 | AC-4.5, US-25 | unit | questions in two spaces (mock storage); open Questions From the AI in one | only that space's questions, gap questions included | ⏭ | |
-| T-5.1 | AC-5.1, US-08, US-09 | e2e golden | edit Register patient: phone number required, digits only; Update; See the Change | What Changed: the AI's headline and before → after rows from the real versions | ⏭ | |
-| T-5.2 | AC-5.2, US-09 | unit + e2e golden | the lookup on the 5 learned docs for Phone number | Register patient, Edit patient profile and Send reminder SMS, each with its ticket and letter | ⏭ | |
-| T-5.3 | AC-5.3, US-09 | e2e golden | the same draft | a line and a Check for each function; Maybe Affected: Book appointment, with how it relates | ⏭ | |
+| T-5.1 | AC-5.1, US-08, US-09 | e2e golden | make the sample's demo change (the sample's file (today docs/EXAMPLE-PROJECT.md)); Update; See the Change | What Changed: the AI's headline and before → after rows from the real versions | ⏭ | |
+| T-5.2 | AC-5.2, US-09 | unit + e2e golden | unit: the lookup on a made-up matrix (a field used by name, by another name, and by table only); e2e: the sample's demo change | unit: every function that uses the field, by any of the three; e2e: the Functions Affected written in the sample's file (today docs/EXAMPLE-PROJECT.md), each with its ticket and letters, the unlinked one included | ⏭ | |
+| T-5.3 | AC-5.3, US-09 | e2e golden | the same draft | a line and a Check for each function; Maybe Affected holds the AI's guesses, each with how it relates | ⏭ | |
 | T-5.4 | AC-5.4, US-41, N-5 | unit | the AI fails; the budget is used up before the first call and between the two calls | Couldn't Check the Edit with Try Again; AI Budget Used Up, edit kept, checked when there is budget again | ⏭ | |
 | T-5.5 | AC-5.5, US-16 | unit + e2e | a second edit before deciding | one draft, checked again from the ready version to the newest | ⏭ | |
 | T-5.6 | AC-5.6, US-13 | unit | the change check's answer | it holds the doc's functions after the change; no extra AI call | ⏭ | |
 | T-5.7 | AC-5.7, N-3 | review | the golden path's change | its cost is in PLAN §5; the golden path stays under $0.50 | ⏭ | |
+| T-5.8 | AC-5.8, Shapes S4 | unit | a made-up change to two fields in two tables (mock AI answer) | each What Changed row names its field; Functions Affected covers both fields | ⏭ | |
+| T-5.9 | AC-5.9, Shapes S5 | unit + review | a made-up function that reads and updates the changed field | its row keeps both letters; the look was drawn and approved first | ⏭ | |
 | T-6.1 | AC-6.1, US-12 | e2e | See the Change → Who Is Informed | the real assignees (now and before) and watchers; assignees ticked | ⏭ | |
 | T-6.2 | AC-6.2 | review + e2e | the Figma drawing first; then 40 people on 15 tickets (mock) | easy to read, as drawn | ⏭ | |
-| T-6.3 | AC-6.3, US-11, US-14, US-20 | e2e golden | Why: Found in Testing; Post to 3 Jira Tickets; open CLINIC-4 in Jira | one comment like the preview, posted as the BA, with the Why and an @mention of each ticked person | ⏭ | |
+| T-6.3 | AC-6.3, US-11, US-14, US-20 | e2e golden | pick a Why; Post to N Jira Tickets; open the unlinked function's ticket in Jira | one comment like the preview, posted as the BA, with the Why and an @mention of each ticked person | ⏭ | |
 | T-6.4 | AC-6.4, N-7 | unit | the 2nd of 3 tickets fails; Try Again | "Posted on 2 of 3"; the retry posts only the failed one; no ticket twice | ⏭ | |
 | T-6.5 | AC-6.5, US-13, US-15, US-19 | unit + e2e golden | finish the post; also Tell Nobody on another change | one Change Log row each; the doc's functions are the new ones; ready version moved; "Ready, Watching for Changes" | ⏭ | |
-| T-6.6 | AC-6.6, US-13 | unit | a change that adds D on Email (Figma version 13) | the CRUD Matrix and the CRUD Check show it at once | ⏭ | |
+| T-6.6 | AC-6.6, US-13 | unit | a made-up change that adds a letter to a field | the CRUD Matrix and the CRUD Check show it at once | ⏭ | |
 | T-6.7 | AC-6.7, US-15 | e2e | Decide Later | nothing posted or learned; the draft waits in Docs in This Space | ⏭ | |
 | T-6.8 | AC-6.8, US-23, US-24, US-25, N-9 | unit + e2e | open Traceability and the Function List; 1,000 change log rows in two spaces (mock storage) | real people and owner; one key per row; only this space's rows show | ⏭ | |
 | T-6.9 | AC-6.3, N-6 | unit | call every resolver with Forge mocked | only Post and Load Sample Data write to Jira | ⏭ | |
@@ -70,7 +76,7 @@
 | T-7.2 | AC-7.2 | e2e golden | the whole golden path, steps 1–9 | everything works; every text comes from the docs (AI), the app, Confluence or Jira, or an approved label (internal/TEXT-SOURCES.md) | ⏭ | |
 | T-7.3 | AC-7.3 | review + e2e | the menu, and the code | no Prototype Controls; Reset Everything only in the development environment | ⏭ | |
 | T-7.4 | AC-7.4, N-8 | unit | 100 learned docs (mock storage) | the app page answers in under 5 s, reading in batches | ⏭ | |
-| T-8.1 | AC-8.1, US-50 | e2e | Rovo chat: "Does the phone-number change touch my function?" | an answer from the matrix and the change log, with links | ⏭ | |
+| T-8.1 | AC-8.1, US-50 | e2e | Rovo chat: ask whether the sample's demo change touches one function | an answer from the matrix and the change log, with links | ⏭ | |
 | T-8.2 | AC-8.2 | e2e | ask something the matrix doesn't know | "I don't know", and who marked the doc ready | ⏭ | |
 | T-8.3 | AC-8.3 | unit | call every agent action with Forge mocked | none writes to storage, Confluence or Jira | ⏭ | |
 | T-8.4 | AC-8.4 | review | the core's code | nothing in the core calls Rovo | ⏭ | |
