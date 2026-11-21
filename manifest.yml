@@ -1,0 +1,41 @@
+modules:
+  confluence:spacePage:
+    - key: mise-en-place-space-page
+      resource: space
+      resolver:
+        function: resolver
+      render: native
+      title: Mise en Place
+      route: mise-en-place
+  confluence:contentBylineItem:
+    - key: mise-en-place-byline
+      resource: byline
+      resolver:
+        function: resolver
+      render: native
+      title: Mise en Place
+      tooltip: Mise en Place
+      viewportContainer: modal
+      viewportSize: large
+      dynamicProperties:
+        function: byline-props
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: byline-props
+      handler: index.bylineProps
+resources:
+  - key: space
+    path: src/frontend/space.tsx
+  - key: byline
+    path: src/frontend/byline.tsx
+permissions:
+  scopes:
+    - storage:app
+    - read:page:confluence
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/69aa4cf1-a004-42d8-a189-364a12496433

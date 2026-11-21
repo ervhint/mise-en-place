@@ -1,0 +1,142 @@
+// Shapes shared by the resolvers and the screens. P6 keeps these; only where the data comes from changes.
+
+export type Letter = 'C' | 'R' | 'U' | 'D';
+export type DocKey = 'register' | 'edit' | 'book' | 'sms' | 'cancel';
+
+// What the item under the page title shows.
+// writing → ready (after Learn) → review (after an edit) → ready (after Post / Tell Nobody).
+// held = an edit waits because the AI budget is used up; failed = the change check failed.
+export type PageState = 'writing' | 'ready' | 'review' | 'held' | 'failed';
+export const stateText: Record<PageState, string> = {
+  writing: 'Writing',
+  ready: 'Ready, Watching for Changes',
+  review: 'Change to Review',
+  held: 'AI Budget Used Up',
+  failed: "Couldn't Check the Edit",
+};
+
+// What each state means: the hover text of the item under the page title, and the table in its popup.
+export const stateTip: Record<PageState, string> = {
+  writing: "This doc isn't marked ready yet. Mark it ready in Mise en Place.",
+  ready: 'Mise en Place has learned this doc and is watching it for changes.',
+  review: 'This doc changed after it was marked ready. Review the change in Mise en Place.',
+  held: 'This doc changed, but the AI budget is used up. Mise en Place will check it when the budget is back.',
+  failed: "This doc changed, but Mise en Place couldn't check it. Try again in Mise en Place.",
+};
+
+// The item under the title of a page the BA moved to "Not Requirement Specs".
+export const notReqText = 'Not a Requirement Spec';
+export const notReqTip = "You moved this page to Not Requirement Specs, so Mise en Place doesn't learn it.";
+
+// One thing a function does with one field of one table, e.g. Send reminder SMS reads Patient / Phone number.
+export type Row = { entity: string; field: string; letters: Letter[]; alias?: string };
+
+export type Learned = {
+  fn: string;
+  purpose?: string; // one line from the doc's Purpose, for the function list
+  ticket: string | null;
+  rows: Row[];
+};
+
+export type Affected = {
+  key: string;
+  fn: string;
+  letter: Letter;
+  data: string; // the changed data this function touches, e.g. "phone number"
+  linked: boolean;
+  alias?: string;
+  uses?: string; // for a maybe: how it relates, e.g. "Reads the patient, not the phone number"
+  line: string; // what the change may mean for this function
+  check: string; // what to test or look at again
+};
+
+export type Person = { name: string; role: 'Assignee' | 'Watcher'; tickets: string[] };
+
+export type Detail = { item: string; before: string; after: string; kind: 'Changed' | 'Added' | 'Removed' };
+
+export type Draft = {
+  page: { title: string; fromVersion: number; toVersion: number; editedBy: string; editedAt: string };
+  headline: string;
+  change: { data: string; details: Detail[] };
+  affected: Affected[]; // use the changed data: told when posted
+  maybe: Affected[]; // the AI's guess from the whole project: told only if the BA adds them
+  people: Person[];
+  reviewer: string;
+  posted?: string[]; // tickets already posted after a partial post
+};
+
+// Prototype switches (P4 only) that show the rare states without waiting for them to happen.
+export type Flags = {
+  budgetUsed: boolean;
+  aiFails: boolean;
+  nothingFound: boolean;
+  postFails: boolean;
+  thinDocs: boolean; // the space page acts as if Book appointment names no fields and no purpose
+};
+
+export type PageView = {
+  pageId: string;
+  title: string;
+  doc: DocKey;
+  state: PageState;
+  flags: Flags;
+  learned?: Learned;
+  draft?: Draft;
+  readyVersion?: number;
+  readyBy?: string;
+  readyAt?: string; // ISO time the ready version was set (missing for docs marked ready before 3.59)
+};
+
+// The CRUD matrix: functions as rows, tables as columns (the common layout, docs/DESIGN.md §5 round 3).
+export type Matrix = {
+  fns: string[];
+  entities: string[];
+  grid: Record<string, Record<string, Letter[]>>; // grid[function][table]
+  gaps: Record<string, Letter[]>; // letters no function does yet, per table
+  // The data dictionary: one row per field, its other names in the docs, and who uses it.
+  dictionary: { entity: string; field: string; aliases: string[]; usedBy: { fn: string; letters: Letter[] }[] }[];
+};
+
+// One change log entry: saved when the BA posts a Review or chooses Tell Nobody.
+export type ChangeEntry = {
+  at: string; // ISO time
+  title: string;
+  fromVersion: number;
+  toVersion: number;
+  headline: string;
+  why: string;
+  decidedBy: string;
+  tickets: string[];
+  outcome: 'Posted' | 'Nobody Told'; // entries saved before 3.69 say 'Not a Change'
+};
+
+// One known doc on the app page: the function list and the traceability rows come from these.
+// The AI's question about what a doc doesn't say yet (P4: mock; P6: from the AI's reading).
+// A question from a gap in the CRUD Check has no doc: `table` names the gap's table instead.
+export type Question = { id: string; pageId: string; doc: string; text: string; table?: string };
+// What the BA did with a question. A question with no Answer is New; nothing is ever deleted.
+export type Answer = { status: 'Waiting' | 'Answered' | 'Comes in a Later Doc' | 'Not Needed'; askedAt?: string; closedAt?: string; answer?: string };
+export type AskedQuestion = Question & Omit<Partial<Answer>, 'status'> & { status: 'New' | Answer['status'] };
+
+export type FnRow = {
+  pageId: string;
+  title: string;
+  state: PageState;
+  learned: boolean;
+  ticket: string | null;
+  purpose: string;
+  owner: string | null; // who marked the doc as ready
+  readyVersion: number | null;
+  people: string[];
+  changes: number;
+};
+
+export type SpaceView = {
+  sampleLoaded: boolean;
+  functions: FnRow[];
+  matrix: Matrix;
+  changeLog: ChangeEntry[];
+  questions: AskedQuestion[];
+  budget: { used: number; cap: number };
+  flags: Flags;
+};

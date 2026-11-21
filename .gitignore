@@ -1,0 +1,9 @@
+HACKATHON-WORKFLOW-*
+DESIGN-REFERENCE-*
+internal/
+.env*
+!.env.example
+node_modules/
+dist/
+/.forge/
+*.log
