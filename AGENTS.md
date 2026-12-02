@@ -76,12 +76,12 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 | `job:<pageId>` | one AI job: learn or change; waiting / done / failed; the result | U3, U5 |
 | `spend:<yyyy-mm>` | dollars spent on this site this month | U3 |
 | `notReq` | page ids in Not Requirement Specs | now; U1 adds the space |
-| `sample:<spaceId>` | the Jira project picked, the pages and tickets made | U2 (replaces `sampleLoaded`) |
-| `flags`, `sampleLoaded`, `changeLog`, `answers`, `answered` | prototype keys | go in U2, U4, U6, U7 |
+| `sample:<spaceId>` | the Jira project picked, tickets and pages made (by title), `done` | now (U2; `sampleLoaded` is gone) |
+| `flags`, `changeLog`, `answers`, `answered` | prototype keys | go in U2, U4, U6, U7 |
 
 **Resolvers** (screen calls, `src/resolvers/index.ts`)
 - Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; prototype only: `setFlags`, `resetPage`, `resetAll` (gone in U7; `resetAll` stays in development only).
-- Planned: `readPage` and the change check put a job on the queue and return at once; the screen calls `getJob` every few seconds until it is done (U3, U5; Forge's 25 s limit, N-2). Jira project list for Load Sample Data (U2).
+- Planned: `readPage` and the change check put a job on the queue and return at once; the screen calls `getJob` every few seconds until it is done (U3, U5; Forge's 25 s limit, N-2). `listJiraProjects` and the real `loadSampleData` (U2, now).
 
 **Triggers** (U1, built 3 Dec in `src/events.ts`; `noticeEdit` is shared with `listDocs`; `src/confluence.ts` asks Confluence for one page or one person): `trigger` module on `avi:confluence:updated:page`. It acts only on a page whose record is Ready (or already has a change to review); Writing and Not Requirement Specs pages are left alone. `listDocs` also compares each ready page's version, so an edit whose event never came is still found (N-5).
 
@@ -89,7 +89,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 
 **AI** (U3): `@forge/llm` (`chat`), with the manifest's `llm` module (`model: [claude]`). Adding it is a major version: existing installs must approve it. Text only. Every call goes through `src/ai.ts`.
 
-**Scopes**: now `storage:app`, `read:page:confluence`, `read:user:confluence`, `read:confluence-content.summary` (U1; the last one is required by the page-updated event). Planned: Confluence `write:page:confluence` (U2 sample pages), the Confluence user read scope for real names (U3); Jira `read:jira-work` (tickets, watchers, history), `write:jira-work` (U2 tickets, U6 comments), `read:jira-user` (U6 people). Each new scope needs `forge install --upgrade` on the developer site.
+**Scopes**: now `storage:app`, `read:page:confluence`, `read:user:confluence`, `read:confluence-content.summary` (U1; the last one is required by the page-updated event). U2 added `write:page:confluence`, `read:jira-work`, `write:jira-work` (built, not yet deployed). Planned: the Confluence user read scope for real names (U3); Jira `read:jira-work` (U2 project list and tickets; later watchers, history), `write:jira-work` (U2 tickets and links; U6 comments), `read:jira-user` (U6 people). Each new scope needs `forge install --upgrade` on the developer site.
 
 **Forge variables**: `AI_CAP_USD`, the AI cap per site per month: `15` in development, `3` in production (`forge variables set -e <env> AI_CAP_USD <n>`, set in U3). Not a secret. No other variables or secrets so far.
 

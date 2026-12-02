@@ -42,6 +42,9 @@ permissions:
     - read:page:confluence
     - read:user:confluence
     - read:confluence-content.summary
+    - write:page:confluence
+    - read:jira-work
+    - write:jira-work
 app:
   runtime:
     name: nodejs24.x

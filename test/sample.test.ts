@@ -1,0 +1,121 @@
+// U2: Load Sample Data makes only what is missing. Each test makes up its own 3 pages and a fake Jira and Confluence.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import api from '@forge/api';
+import { loadSample, type Known } from '../src/sampleLoad';
+import { listProjects } from '../src/jira';
+import type { SamplePage } from '../src/sample';
+
+const pages: SamplePage[] = ['Alpha', 'Beta', 'Gamma'].map((title) => ({ title, purpose: `${title} purpose`, steps: ['One'], rules: ['Rule'] }));
+const o = { spaceId: 's1', projectKey: 'PRJ', accountId: 'acc1' };
+const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as never;
+const no = (status: number) => ({ ok: false, status, json: async () => ({}) }) as never;
+
+// A tiny Jira and Confluence that remember what is made in them.
+let issues: { key: string; self: string; summary: string; assignee?: string; links: string[] }[];
+let confPages: { id: string; title: string; body: string }[];
+let refuseTicket: number | null; // the Nth ticket Jira refuses
+let blindSearch: boolean; // Jira's search has not caught up yet
+
+beforeEach(() => {
+  issues = [];
+  confPages = [];
+  refuseTicket = null;
+  blindSearch = false;
+  vi.mocked(api.asUser().requestJira).mockImplementation(async (url, init) => {
+    const u = decodeURIComponent((url as { value: string }).value);
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    if (u.includes('/search/jql')) {
+      const title = u.match(/summary ~ "\\"(.*)\\""/)?.[1];
+      return ok({ issues: blindSearch ? [] : issues.filter((i) => i.summary === title).map((i) => ({ key: i.key, self: i.self, fields: { summary: i.summary } })) });
+    }
+    if (u.endsWith('/project/PRJ')) return ok({ issueTypes: [{ id: '1', name: 'Task', subtask: false }, { id: '2', name: 'Story', subtask: false }] });
+    if (u.endsWith('/issue')) {
+      if (issues.length + 1 === refuseTicket) return no(403);
+      const n = issues.length + 1;
+      issues.push({ key: `PRJ-${n}`, self: `https://x.atlassian.net/rest/api/3/issue/${n}`, summary: body.fields.summary, assignee: body.fields.assignee?.accountId, links: [] });
+      return ok({ key: `PRJ-${n}`, self: issues[n - 1].self });
+    }
+    const key = u.match(/issue\/([^/]+)\/remotelink/)?.[1];
+    const issue = issues.find((i) => i.key === key)!;
+    if (init?.method === 'POST') issue.links.push(body.object.url);
+    return ok(init?.method === 'POST' ? {} : issue.links.map((url) => ({ object: { url } })));
+  });
+  vi.mocked(api.asUser().requestConfluence).mockImplementation(async (url, init) => {
+    const u = decodeURIComponent((url as { value: string }).value);
+    if (init?.method === 'POST') {
+      const b = JSON.parse(String(init.body));
+      confPages.push({ id: `c${confPages.length + 1}`, title: b.title, body: b.body.value });
+      return ok({ id: confPages.at(-1)!.id });
+    }
+    const title = u.match(/pages\?title=(.*?)&/)?.[1];
+    return ok({ results: confPages.filter((p) => p.title === title).map((p) => ({ id: p.id })) });
+  });
+});
+
+describe('Load Sample Data', () => {
+  it('makes a ticket and a page for each, linked both ways, assigned to the person who clicked', async () => {
+    const r = await loadSample(o, pages, {});
+    expect(r).toEqual({ made: { pages: 3, tickets: 3 }, left: 0 });
+    expect(issues.map((i) => i.summary)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(issues.every((i) => i.assignee === 'acc1')).toBe(true);
+    issues.forEach((i, n) => {
+      expect(i.links).toEqual([`https://x.atlassian.net/wiki/pages/viewpage.action?pageId=${confPages[n].id}`]); // ticket → page
+      expect(confPages[n].body).toContain(`https://x.atlassian.net/browse/${i.key}`); // page → ticket
+    });
+  });
+
+  it('asked twice, makes nothing new the second time', async () => {
+    await loadSample(o, pages, {});
+    const r = await loadSample(o, pages, {}); // no memory of the first click: it finds them by title
+    expect(r).toEqual({ made: { pages: 0, tickets: 0 }, left: 0 });
+    expect(issues).toHaveLength(3);
+    expect(confPages).toHaveLength(3);
+    expect(issues.every((i) => i.links.length === 1)).toBe(true);
+  });
+
+  it('makes only the page that is missing', async () => {
+    await loadSample(o, pages, {});
+    confPages = confPages.filter((p) => p.title !== 'Beta');
+    const r = await loadSample(o, pages, {});
+    expect(r.made).toEqual({ pages: 1, tickets: 0 });
+    expect(confPages).toHaveLength(3);
+    expect(issues[1].links).toHaveLength(2); // the new page gets its own link; the dead one stays
+  });
+
+  it('says how far it got when Jira refuses, and the next click finishes without duplicates', async () => {
+    refuseTicket = 3;
+    const known: Known = {};
+    const first = await loadSample(o, pages, known);
+    expect(first).toMatchObject({ made: { pages: 2, tickets: 2 }, left: 1 });
+    expect(first.error).toContain('403');
+    refuseTicket = null;
+    const second = await loadSample(o, pages, known);
+    expect(second).toEqual({ made: { pages: 1, tickets: 1 }, left: 0 });
+    expect(issues).toHaveLength(3);
+    expect(confPages).toHaveLength(3);
+  });
+
+  it('trusts what it made a moment ago when Jira search has not caught up', async () => {
+    const known: Known = {};
+    await loadSample(o, pages, known);
+    blindSearch = true;
+    expect(await loadSample(o, pages, known)).toEqual({ made: { pages: 0, tickets: 0 }, left: 0 });
+    expect(issues).toHaveLength(3);
+  });
+
+  it('creates tickets as Story when the project has it', async () => {
+    await loadSample(o, pages.slice(0, 1), {});
+    const call = vi.mocked(api.asUser().requestJira).mock.calls.find(([, init]) => init?.method === 'POST' && JSON.parse(String(init.body)).fields);
+    expect(JSON.parse(String(call?.[1]?.body)).fields.issuetype).toEqual({ id: '2' });
+  });
+});
+
+describe('the Jira project list', () => {
+  it('lists the projects the person can create tickets in, across pages', async () => {
+    vi.mocked(api.asUser().requestJira)
+      .mockResolvedValueOnce(ok({ values: [{ key: 'A', name: 'Ay', extra: 1 }], isLast: false }))
+      .mockResolvedValueOnce(ok({ values: [{ key: 'B', name: 'Bee' }], isLast: true }));
+    expect(await listProjects()).toEqual([{ key: 'A', name: 'Ay' }, { key: 'B', name: 'Bee' }]);
+    expect((vi.mocked(api.asUser().requestJira).mock.calls[0][0] as unknown as { value: string }).value).toContain('action=create');
+  });
+});

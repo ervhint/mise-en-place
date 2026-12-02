@@ -3,6 +3,9 @@ import Resolver from '@forge/resolver';
 import api, { assumeTrustedRoute, route } from '@forge/api';
 import { getPageInfo } from '../confluence';
 import { noticeEdit } from '../events';
+import { listProjects } from '../jira';
+import { SAMPLE } from '../sample';
+import { loadSample } from '../sampleLoad';
 import { BA, buildMatrix, docForTitle, gapQuestionsFor, learnedFor, questionsFor, ticketPeople } from '../mock';
 import * as store from '../store';
 import { notReqText, notReqTip, stateText, stateTip } from '../types';
@@ -205,7 +208,7 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
   // The AI's questions: on the gaps in the CRUD Check, then on each learned doc; each with what the BA did with it (none yet = New).
   const questions = [...gapQuestionsFor(matrix.gaps), ...pages.filter(isLearned).flatMap((p) => questionsFor(p.pageId, p.doc))];
   return {
-    sampleLoaded: (await store.getSampleLoaded()) || pages.some(isLearned), // ponytail: P6 checks for the real sample pages
+    sampleLoaded: !!(await store.getSample(spaceId))?.done,
     functions,
     matrix,
     changeLog,
@@ -215,11 +218,18 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
   };
 });
 
-resolver.define('loadSampleData', async () => {
-  if (await store.getSampleLoaded()) return { already: true };
-  await wait(2500);
-  await store.setSampleLoaded(true);
-  return { already: false };
+// Get Started step 1: the Jira projects the person can create tickets in.
+resolver.define('listJiraProjects', () => listProjects());
+
+// Get Started step 1: makes what is missing (pages here, tickets in the picked project). Nothing is learned.
+resolver.define('loadSampleData', async ({ payload, context }) => {
+  const spaceId = spaceOf(context);
+  const { project } = payload as { project: string };
+  const saved = await store.getSample(spaceId);
+  const items = saved?.project === project ? saved.items : {}; // tickets made in another project don't count here
+  const result = await loadSample({ spaceId, projectKey: project, accountId: (context as { accountId?: string }).accountId }, SAMPLE, items);
+  await store.putSample(spaceId, { project, items, done: result.left === 0 });
+  return result;
 });
 
 // Docs in This Space: move a page to "Not Requirement Specs", or back.

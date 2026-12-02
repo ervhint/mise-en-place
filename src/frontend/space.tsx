@@ -65,7 +65,7 @@ const actions = ['Ask the Client', 'Comes in a Later Doc', 'Not Needed'].map((a)
 // Rule 27: dates show as placeholders in the prototype.
 const day = (iso?: string) => (iso ? '{date}' : '—');
 const FieldTitle = ({ children }: { children: string }) => <Text size="small" weight="semibold" color="color.text.subtle">{children}</Text>;
-const jiraSpaces = [{ label: '{jiraSpaceKey} ({jiraSpaceName})', value: 'jira' }];
+type Pick = { label: string; value: string };
 
 const flagLabels: { key: keyof Flags; label: string }[] = [
   { key: 'budgetUsed', label: 'The AI budget is used up' },
@@ -129,7 +129,10 @@ const App = () => {
   const [view, setView] = useState<SpaceView | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [jira, setJira] = useState<(typeof jiraSpaces)[number] | null>(jiraSpaces[0]);
+  const [jira, setJira] = useState<Pick | null>(null);
+  const [projects, setProjects] = useState<Pick[] | null>(null); // null = still asking Jira
+  const [projectsFailed, setProjectsFailed] = useState(false);
+  const [sampleError, setSampleError] = useState('');
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState('');
   const [menuPick, setMenu] = useState<string | null>(null); // null: Get Started until a doc is learned, else Docs in This Space
@@ -155,6 +158,13 @@ const App = () => {
   useEffect(() => {
     refresh();
     loadDocs();
+    invoke<{ key: string; name: string }[]>('listJiraProjects')
+      .then((list) => {
+        const opts = (list as { key: string; name: string }[]).map((p) => ({ label: `${p.key} (${p.name})`, value: p.key }));
+        setProjects(opts);
+        if (opts.length === 1) setJira(opts[0]);
+      })
+      .catch(() => setProjectsFailed(true));
     // "Open This Doc in Mise en Place" links to .../mise-en-place/doc/<page id>: show that doc.
     bridgeView.createHistory().then((h) => {
       const m = h.location.pathname.match(/\/doc\/(\d+)/);
@@ -177,9 +187,16 @@ const App = () => {
 
   const loadSample = async () => {
     setLoading(true);
-    await invoke('loadSampleData', { jira: jira?.value });
+    setSampleError('');
+    try {
+      const r = await invoke<{ error?: string }>('loadSampleData', { project: jira?.value });
+      setSampleError((r as { error?: string }).error ?? '');
+    } catch {
+      setSampleError("Couldn't reach Jira or Confluence");
+    }
     setLoading(false);
     refresh();
+    loadDocs();
   };
 
   if (failed) {
@@ -392,15 +409,25 @@ const App = () => {
   const now = steps.findIndex((st) => !st.done);
   const stepAction = (i: number) =>
     i === 0 ? (
-      <Inline space="space.100" alignBlock="end">
-        <Box xcss={narrowStatus}>
-          <Stack space="space.050">
-            <Label labelFor="jira-space">Jira Space for the Tickets</Label>
-            <Select inputId="jira-space" options={jiraSpaces} value={jira} onChange={(o: (typeof jiraSpaces)[number]) => setJira(o)} />
-          </Stack>
-        </Box>
-        <Button appearance="primary" isDisabled={!jira || loading} onClick={loadSample}>Load Sample Data</Button>
-      </Inline>
+      <Stack space="space.100">
+        <Inline space="space.100" alignBlock="end">
+          <Box xcss={narrowStatus}>
+            <Stack space="space.050">
+              <Label labelFor="jira-space">Jira Space for the Tickets</Label>
+              <Select inputId="jira-space" options={projects ?? []} value={jira} isLoading={!projects && !projectsFailed} onChange={(o: Pick) => setJira(o)} />
+            </Stack>
+          </Box>
+          <Button appearance="primary" isDisabled={!jira || loading} onClick={loadSample}>Load Sample Data</Button>
+          {loading && <Spinner label="Loading the sample data" />}
+        </Inline>
+        {projectsFailed && <Text size="small" color="color.text.danger">Couldn't list the Jira spaces. Reload the page to try again.</Text>}
+        {projects?.length === 0 && <Text size="small" color="color.text.subtle">No Jira space found where you can create tickets.</Text>}
+        {sampleError && (
+          <SectionMessage appearance="error" title="Couldn't Load All the Sample Data">
+            <Text>{`${sampleError}. What is already made stays.`} Click Load Sample Data again to finish the rest.</Text>
+          </SectionMessage>
+        )}
+      </Stack>
     ) : i === 1 || i === 3 ? (
       <Button appearance="primary" onClick={() => setMenu(DOCS)}>Open Docs in This Space</Button>
     ) : null;

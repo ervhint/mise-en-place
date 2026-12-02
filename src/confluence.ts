@@ -20,6 +20,25 @@ export async function getPageInfo(pageId: string, app?: boolean): Promise<PageIn
   return null;
 }
 
+// The current page with exactly this title in a space, if there is one.
+export async function findPage(spaceId: string, title: string): Promise<string | null> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?title=${title}&status=current&limit=1`);
+  if (!res.ok) throw new Error(`Couldn't look for the page: Confluence answered ${res.status}`);
+  const { results } = (await res.json()) as { results: { id: string }[] };
+  return results[0] ? String(results[0].id) : null;
+}
+
+// A new page from Atlassian document format (ADF).
+export async function createPage(spaceId: string, title: string, adf: object): Promise<string> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ spaceId, status: 'current', title, body: { representation: 'atlas_doc_format', value: JSON.stringify(adf) } }),
+  });
+  if (!res.ok) throw new Error(`Couldn't create the page: Confluence answered ${res.status}`);
+  return String(((await res.json()) as { id: string }).id);
+}
+
 export async function userName(accountId: string | undefined, app?: boolean): Promise<string> {
   if (!accountId) return 'Someone';
   try {

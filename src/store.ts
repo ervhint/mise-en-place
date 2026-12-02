@@ -1,5 +1,6 @@
 // Prototype state in Forge storage (KVS): which pages the app knows, their state, and the prototype switches.
 import { kvs, WhereConditions } from '@forge/kvs';
+import type { Known } from './sampleLoad';
 import type { Answer, ChangeEntry, DocKey, Draft, Flags, Learned, PageState } from './types';
 
 export type PageRecord = {
@@ -23,20 +24,23 @@ export const setFlags = (f: Flags) => kvs.set('flags', f);
 export const getPage = (pageId: string) => kvs.get<PageRecord>(`page:${pageId}`);
 export const putPage = (rec: PageRecord) => kvs.set(`page:${rec.pageId}`, rec);
 // Every page record, read by key prefix so the list can grow with the project (N-9).
-export async function allPages(): Promise<PageRecord[]> {
-  const out: PageRecord[] = [];
+async function byPrefix<T>(prefix: string): Promise<{ key: string; value: T }[]> {
+  const out: { key: string; value: T }[] = [];
   let cursor: string | undefined;
   do {
-    const q = kvs.query().where('key', WhereConditions.beginsWith('page:')).limit(100);
-    const { results, nextCursor } = await (cursor ? q.cursor(cursor) : q).getMany<PageRecord>();
-    out.push(...results.map((r) => r.value));
+    const q = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(100);
+    const { results, nextCursor } = await (cursor ? q.cursor(cursor) : q).getMany<T>();
+    out.push(...results.map((r) => ({ key: r.key, value: r.value })));
     cursor = nextCursor;
   } while (cursor);
   return out;
 }
+export const allPages = async () => (await byPrefix<PageRecord>('page:')).map((r) => r.value);
 
-export const getSampleLoaded = async () => (await kvs.get<boolean>('sampleLoaded')) ?? false;
-export const setSampleLoaded = (v: boolean) => kvs.set('sampleLoaded', v);
+// What Load Sample Data made in a space: the Jira project picked, the tickets and pages made (by page title), and whether it is all there.
+export type SampleRecord = { project: string; items: Known; done: boolean };
+export const getSample = (spaceId: string) => kvs.get<SampleRecord>(`sample:${spaceId}`);
+export const putSample = (spaceId: string, rec: SampleRecord) => kvs.set(`sample:${spaceId}`, rec);
 
 export const getChangeLog = async (): Promise<ChangeEntry[]> => (await kvs.get<ChangeEntry[]>('changeLog')) ?? [];
 export const addChange = async (e: ChangeEntry) => kvs.set('changeLog', [e, ...(await getChangeLog())]);
@@ -51,7 +55,8 @@ export async function resetAll() {
   for (const p of await allPages()) await kvs.delete(`page:${p.pageId}`);
   await kvs.delete('pages'); // the old id list, before U1
   await kvs.delete('flags');
-  await kvs.delete('sampleLoaded');
+  for (const { key } of await byPrefix('sample:')) await kvs.delete(key);
+  await kvs.delete('sampleLoaded'); // the old flag, before U2
   await kvs.delete('changeLog');
   await kvs.delete('notReq');
   await kvs.delete('answers');
