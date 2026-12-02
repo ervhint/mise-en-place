@@ -1,5 +1,4 @@
-// Shapes shared by the resolvers and the screens. The draft still fits only the sample (rows that don't name their field,
-// one letter per affected function): U5 changes it to docs/PLAN.md §3, Shapes for any project.
+// Shapes shared by the resolvers and the screens.
 
 export type Letter = 'C' | 'R' | 'U' | 'D';
 
@@ -39,13 +38,14 @@ export type Learned = {
   rows: Row[];
 };
 
+// A function the change touches, found in this space's matrix (sure) or guessed by the AI (maybe).
 export type Affected = {
-  key: string;
+  id: string; // "<pageId>/<function name>" (Shapes S2)
   fn: string;
-  letter: Letter;
-  data: string; // the changed data this function touches, e.g. "phone number"
-  linked: boolean;
-  alias?: string;
+  tickets: string[]; // the function's own Jira tickets (none, one or several)
+  letters: Letter[]; // every letter it has on the changed data (Shapes S5); none for a maybe
+  data: string; // the changed fields it uses, e.g. "Phone number"; empty for a maybe
+  alias?: string; // the other name its doc gives the field
   uses?: string; // for a maybe: how it relates, e.g. "Reads the patient, not the phone number"
   line: string; // what the change may mean for this function
   check: string; // what to test or look at again
@@ -53,12 +53,14 @@ export type Affected = {
 
 export type Person = { name: string; role: 'Assignee' | 'Watcher'; tickets: string[] };
 
-export type Detail = { item: string; before: string; after: string; kind: 'Changed' | 'Added' | 'Removed' };
+// One row of What Changed: which field (Shapes S4), what about it, before → after. field '' = the whole table.
+export type Detail = { table: string; field: string; item: string; before: string; after: string; kind: 'Changed' | 'Added' | 'Removed' };
 
 export type Draft = {
   page: { title: string; fromVersion: number; toVersion: number; editedBy: string; editedAt: string };
   headline: string;
-  change: { data: string; details: Detail[] };
+  change: { details: Detail[] };
+  fns: Learned[]; // what the doc says after the change, from the same AI answer (US-13; U6 saves it at the decision)
   affected: Affected[]; // use the changed data: told when posted
   maybe: Affected[]; // the AI's guess from the whole project: told only if the BA adds them
   people: Person[];

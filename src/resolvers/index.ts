@@ -1,8 +1,8 @@
-// The backend the screens call with invoke(). Real: pages, Learn with the AI (U3), the sample. Still mock: the change check and posting.
+// The backend the screens call with invoke(). Real: pages, Learn with the AI (U3), the sample, the change check (U5). Still mock: posting.
 import Resolver from '@forge/resolver';
 import api, { assumeTrustedRoute, route } from '@forge/api';
-import { Queue } from '@forge/events';
 import { budgetLeft, cap } from '../ai';
+import { aiJobs, startCheck } from '../checkEdit';
 import { getPageInfo, userName } from '../confluence';
 import { noticeEdit } from '../events';
 import { listProjects } from '../jira';
@@ -15,8 +15,7 @@ import { notReqText, notReqTip, stateText, stateTip } from '../types';
 import type { Draft, Flags, FnRow, Learned, PageState, PageView, SpaceView } from '../types';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const aiJobs = new Queue({ key: 'ai-jobs' });
-const TOO_LONG = 4 * 60_000; // a learn job still waiting after this has failed (a job must end within 3 minutes, N-2)
+const TOO_LONG = 4 * 60_000; // a learn job or change check still waiting after this has failed (a job must end within 3 minutes, N-2)
 
 type Ctx = { extension?: { content?: { id?: string | number } } };
 const contentId = (context: Ctx) => String(context.extension?.content?.id ?? '');
@@ -48,7 +47,12 @@ const resolver = new Resolver();
 // ---- The item under the page title and its window ----
 
 resolver.define('getPageView', async ({ payload, context }): Promise<PageView> => {
-  const rec = await ensurePage(pageOf(payload, context));
+  let rec = await ensurePage(pageOf(payload, context));
+  // A change check that never ended (the worker stopped): Couldn't Check the Edit, so Try Again can run it again.
+  if (rec.state === 'review' && !rec.draft && rec.checkAt && Date.now() - Date.parse(rec.checkAt) > TOO_LONG) {
+    rec = { ...rec, state: 'failed' };
+    await store.putPage(rec);
+  }
   return { ...rec, flags: await store.getFlags(), budgetUsed: !(await budgetLeft()) };
 });
 
@@ -89,6 +93,9 @@ const nextReady = (rec: store.PageRecord): store.PageRecord => ({
   ...rec,
   state: 'ready',
   draft: undefined,
+  edit: undefined,
+  checkAt: undefined,
+  posted: undefined,
   readyVersion: rec.draft?.page.toVersion ?? rec.readyVersion,
   readyBy: rec.draft?.reviewer ?? rec.readyBy,
   readyAt: new Date().toISOString(),
@@ -133,13 +140,11 @@ resolver.define('closeDraft', async ({ payload, context }) => {
   return { ok: true };
 });
 
+// Try Again on Couldn't Check the Edit: the same edit goes back on the queue (or is held, when the budget is used up).
 resolver.define('retryCheck', async ({ payload, context }) => {
   const rec = await ensurePage(pageOf(payload, context));
-  await wait(1500);
-  if (!(await budgetLeft())) return { ok: false };
-  if (!rec.draft) return { ok: false };
-  await store.putPage({ ...rec, state: 'review' });
-  return { ok: true };
+  if (!rec.edit) return { ok: false };
+  return { ok: (await startCheck(rec, rec.edit)).state === 'review' };
 });
 
 // ---- The app page ----

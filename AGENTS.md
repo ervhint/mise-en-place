@@ -66,7 +66,8 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 - `src/matrix.ts` (U3): `buildMatrix`. Functions are keyed `<pageId>/<name>` (Shapes S2) and keep the order given: docs A to Z by title, each doc's functions in its own order.
 - `src/ai.ts` (U3): `askAI`, the one function every AI call goes through. It checks this month's spend against the cap, calls Forge LLM (`MODEL`, now `claude-opus-5-5`, Laras's pick 2 Dec), and adds the real cost from a price table per model.
 - `src/learnDoc.ts` (U3): the queue worker. Reads the page body (`getPageBody`), its Jira keys (`ticketsIn`) and this space's project memory, asks the AI through the `save_functions` tool, cleans the answer (C/R/U/D only, the page's own tickets, one row per field) and stores the job.
-- `src/events.ts` (U1): the page-updated trigger.
+- `src/events.ts` (U1): the page-updated trigger; `noticeEdit` starts the change check.
+- `src/checkEdit.ts` (U5): the change check on the queue: `startCheck` (queue it, or hold it for the budget), `checkEdit` (two AI calls: `save_change`, then `save_impact`), `lookup` (the matrix lookup by field, other name or table, all letters kept). `aiJobs` (the queue) lives here.
 - `src/frontend/*.tsx`: UI Kit screens (Shared components below).
 
 **Storage keys** (Forge KVS, one key per record, docs/PLAN.md §3). Every record except `spend:` carries its `spaceId` (one space is one project, US-25).
@@ -76,7 +77,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 | `page:<pageId>` | the page record: space, title, status, ready version, who and when, its functions (rows), its draft | now (U1: carries `spaceId`; the list of pages is a key-prefix query on `page:`, the old `pages` key is gone) |
 | `change:<time>:<pageId>` | one Change Log row | U6 (replaces `changeLog`) |
 | `question:<uuid>` · `answer:<questionId>` | one AI question (its space, doc or table+letter) · what the BA did with it | now (U4; replace `answers`) |
-| `job:<pageId>` | one AI job: learn (now) or change (U5); waiting / done / failed (`none`, `ai`, `budget`); the functions and the version read | now (U3) |
+| `job:<pageId>` | one learn job: waiting / done / failed (`none`, `ai`, `budget`); the functions and the version read. A change check is kept on the page record instead (`edit`, `checkAt`, `draft`) | now (U3) |
 | `spend:<yyyy-mm>` | dollars spent on this site this month | now (U3) |
 | `notReq` | page ids in Not Requirement Specs | now; U1 adds the space |
 | `sample:<spaceId>` | the Jira project picked, tickets and pages made (by title), `done` | now (U2; `sampleLoaded` is gone) |
@@ -84,13 +85,13 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 
 **Resolvers** (screen calls, `src/resolvers/index.ts`)
 - Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; prototype only: `setFlags`, `resetPage`, `resetAll` (gone in U7; `resetAll` stays in development only).
-- Now (U3): `readPage` puts a learn job on the queue and returns at once; the window calls `getJob` every 3 s, and a job waiting over 4 minutes counts as failed (Forge's 25 s limit, N-2). `getPageView` says `budgetUsed`. `saveLearned` takes `{ fns }`. Planned: the change check the same way (U5).
+- Now (U3): `readPage` puts a learn job on the queue and returns at once; the window calls `getJob` every 3 s, and a job waiting over 4 minutes counts as failed (Forge's 25 s limit, N-2). `getPageView` says `budgetUsed`. `saveLearned` takes `{ fns }`. Now (U5): an edit puts a change check on the same queue (`{ pageId, kind: 'change' }`); while it runs the page is in review with no draft and the window shows "Checking the Edit…", asking `getPageView` every 3 s; a check over 4 minutes becomes Couldn't Check the Edit; `retryCheck` queues it again; a held edit is checked when Docs in This Space opens with budget left.
 
 **Triggers** (U1, built 3 Dec in `src/events.ts`; `noticeEdit` is shared with `listDocs`; `src/confluence.ts` asks Confluence for one page or one person): `trigger` module on `avi:confluence:updated:page`. It acts only on a page whose record is Ready (or already has a change to review); Writing and Not Requirement Specs pages are left alone. `listDocs` also compares each ready page's version, so an edit whose event never came is still found (N-5).
 
-**Queue** (U3, built): queue `ai-jobs`, consumer `ai-jobs-consumer` → function `ai-worker` (`index.worker`, `timeoutSeconds: 300`). A reading takes 30–60 s.
+**Queue** (U3, built): queue `ai-jobs`, consumer `ai-jobs-consumer` → function `ai-worker` (`index.worker`, `timeoutSeconds: 300`): learn a doc, or check an edit (`kind: 'change'`, U5). A reading takes 30–60 s; a check about a minute.
 
-**AI** (U3, built): `@forge/llm` (`chat`), with the manifest's `llm` module (`model: [claude]`); deployed as major version 6 and upgraded on the developer site (Confluence and Jira). Text only. Every call goes through `src/ai.ts`. Cost per reading (T-3.9, 2 Dec): Haiku 5.5 $0.0015, Sonnet 5.5 $0.006, Opus 5.5 $0.014.
+**AI** (U3, built): `@forge/llm` (`chat`), with the manifest's `llm` module (`model: [claude]`); deployed as major version 6 and upgraded on the developer site (Confluence and Jira). Text only. Every call goes through `src/ai.ts`. Cost per reading (T-3.9, 2 Dec): Haiku 5.5 $0.0015, Sonnet 5.5 $0.006, Opus 5.5 $0.014. A change check on Opus 5.5: about $0.05 (T-5.7).
 
 **Scopes**: now `storage:app`, `read:page:confluence`, `read:user:confluence`, `read:confluence-content.summary` (U1; the last one is required by the page-updated event). U2 added `write:page:confluence`, `read:jira-work`, `write:jira-work` (built, not yet deployed). Planned: the Confluence user read scope for real names (U3); Jira `read:jira-work` (U2 project list and tickets; later watchers, history), `write:jira-work` (U2 tickets and links; U6 comments), `read:jira-user` (U6 people). Each new scope needs `forge install --upgrade` on the developer site.
 

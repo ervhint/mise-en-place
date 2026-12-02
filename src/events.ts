@@ -2,21 +2,17 @@
 // comparing versions (for an edit whose event never came, N-5). Both end in noticeEdit.
 import { getPageInfo, userName } from './confluence';
 import type { Version } from './confluence';
-import { draftFor } from './mock';
+import { budgetLeft } from './ai';
+import { startCheck } from './checkEdit';
 import * as store from './store';
 
-// Puts the doc's one draft (US-16) on "ready version → newest version". Returns the record as it is now.
+// Puts the doc's one edit (US-16) on "ready version → newest version" and starts its check (U5). Returns the record as it is now.
+// An edit held for the budget is checked here once there is budget again (AC-5.4).
 export async function noticeEdit(rec: store.PageRecord, v: Version, app?: boolean): Promise<store.PageRecord> {
   const from = rec.readyVersion;
-  if (from === undefined || v.number <= from) return rec; // not marked ready with a version, or no newer version
-  if (rec.state !== 'ready' && !rec.draft) return rec; // Writing: nothing to watch
-  if (rec.draft && rec.draft.page.toVersion >= v.number) return rec; // already seen
-  const page = { title: rec.title, fromVersion: from, toVersion: v.number, editedBy: await userName(v.authorId, app), editedAt: v.createdAt };
-  const next: store.PageRecord = rec.draft
-    ? { ...rec, draft: { ...rec.draft, page } }
-    : { ...rec, state: 'review', draft: draftFor(page) }; // ponytail: the rest of the draft is still the example until U5
-  await store.putPage(next);
-  return next;
+  if (from === undefined || v.number <= from || rec.state === 'writing') return rec; // nothing to watch, or no newer version
+  if (rec.edit && rec.edit.toVersion >= v.number) return rec.state === 'held' && (await budgetLeft()) ? startCheck(rec, rec.edit) : rec; // already seen
+  return startCheck(rec, { title: rec.title, fromVersion: from, toVersion: v.number, editedBy: await userName(v.authorId, app), editedAt: v.createdAt });
 }
 
 // The page-updated trigger. The payload shape is checked on the site (U1 e2e): both spellings of the page id are accepted.

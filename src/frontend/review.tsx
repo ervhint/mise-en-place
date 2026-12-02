@@ -23,7 +23,7 @@ import {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { Affected, Draft, PageView } from '../types';
-import { buildComment } from '../comment';
+import { buildComment, detailName, fnName } from '../comment';
 import { AiTag, Buttons, KindTag, LetterTag, Muted, Notice, sources, sunken, tableEnd, verb, waitBox } from './ui';
 import type { Source } from './ui';
 
@@ -51,26 +51,27 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   // Reopened after a partial post: go straight back to it, so nothing is posted twice.
   const before = draft.posted ?? [];
   const [phase, setPhase] = useState<Phase>(before.length ? 'partial' : 'draft');
-  const [result, setResult] = useState({ posted: before, failed: draft.affected.map((a) => a.key).filter((k) => !before.includes(k)) });
+  const [result, setResult] = useState({ posted: before, failed: draft.affected.flatMap((a) => a.tickets).filter((k) => !before.includes(k)) });
   const [attempt, setAttempt] = useState(1);
 
   const maybe = draft.maybe ?? [];
-  const told = [...affected, ...maybe.filter((m) => added.includes(m.key))];
+  const told = [...affected, ...maybe.filter((m) => added.includes(m.id))];
+  const toldTickets = [...new Set(told.flatMap((a) => a.tickets))];
   const n = told.length;
-  const people = draft.people.filter((p) => p.tickets.some((t) => told.some((a) => a.key === t)));
+  const people = draft.people.filter((p) => p.tickets.some((t) => toldTickets.includes(t)));
   const why = [source?.label, note.trim()].filter(Boolean).join('. ');
-  const mentionsFor = (key: string) => people.filter((p) => mentioned.includes(p.name) && p.tickets.includes(key)).map((p) => p.name);
+  const mentionsFor = (a: Affected) => people.filter((p) => mentioned.includes(p.name) && p.tickets.some((t) => a.tickets.includes(t))).map((p) => p.name);
   // Rule 27: the preview shows the versions and the typed "why" as placeholders; buildComment itself stays real for P6.
   const shown = { ...draft, page: { ...draft.page, fromVersion: '{fromVersion}', toVersion: '{toVersion}' } } as unknown as Draft;
   const commentFor = (a: Affected) =>
-    buildComment({ draft: shown, a, others: told.filter((o) => o.key !== a.key), why: why && '{why}', mentions: mentionsFor(a.key), pageUrl }) as unknown as Doc;
+    buildComment({ draft: shown, a, others: told.filter((o) => o.id !== a.id), why: why && '{why}', mentions: mentionsFor(a), pageUrl }) as unknown as Doc;
   const tagged = people.filter((p) => mentioned.includes(p.name)).map((p) => p.name);
 
   const post = async (keys: string[], tryNo: number) => {
     setPhase('posting');
     let res: { posted: string[]; failed: string[] };
     try {
-      res = (await invoke('postDraft', { pageId: view.pageId, keys, attempt: tryNo, all: told.map((a) => a.key), why })) as typeof res;
+      res = (await invoke('postDraft', { pageId: view.pageId, keys, attempt: tryNo, all: toldTickets, why })) as typeof res;
     } catch {
       res = { posted: [], failed: keys }; // the call itself failed or timed out: nothing new was posted
     }
@@ -93,7 +94,8 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   }
   if (phase === 'posted' || phase === 'partial') {
     const failedKey = result.failed[0];
-    const sample = told.find((a) => a.key === (failedKey ?? result.posted[0])) ?? told[0];
+    const sample = told.find((a) => a.tickets.includes(failedKey ?? result.posted[0])) ?? told[0];
+    const notPosted = (a: Affected) => a.tickets.some((t) => result.failed.includes(t));
     return (
       <Stack space="space.300">
         {phase === 'posted' ? (
@@ -107,15 +109,15 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
         )}
         <Stack space="space.050">
           {told.map((a) => (
-            <Inline key={a.key} space="space.100" alignBlock="baseline">
-              <Lozenge appearance={result.failed.includes(a.key) ? 'removed' : 'success'}>{result.failed.includes(a.key) ? 'Not Posted' : 'Posted'}</Lozenge>
-              <Text>{`${a.key} ${a.fn}`}</Text>
+            <Inline key={a.id} space="space.100" alignBlock="baseline">
+              <Lozenge appearance={notPosted(a) ? 'removed' : 'success'}>{notPosted(a) ? 'Not Posted' : 'Posted'}</Lozenge>
+              <Text>{fnName(a)}</Text>
             </Inline>
           ))}
         </Stack>
         {sample && (
           <Stack space="space.100">
-            <Heading size="xsmall">{failedKey ? `The Comment Waiting for ${sample.key}` : `The Comment on ${sample.key}`}</Heading>
+            <Heading size="xsmall">{failedKey ? `The Comment Waiting for ${failedKey}` : `The Comment on ${sample.tickets[0] ?? sample.fn}`}</Heading>
             <Box xcss={sunken}>
               <AdfRenderer document={commentFor(sample)} />
             </Box>
@@ -148,25 +150,25 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
 
   // ---- The draft ----
   const { change, page } = draft;
-  const detailRows = change.details.map((d) => ({
-    key: d.item,
+  const detailRows = change.details.map((d, i) => ({
+    key: String(i),
     cells: [
-      { key: 'what', content: <Inline space="space.100" alignBlock="baseline"><KindTag kind={d.kind} /><Text weight="semibold">{d.item}</Text></Inline> },
-      { key: 'before', content: <Text color="color.text.subtle">{d.before}</Text> },
-      { key: 'after', content: <Text>{d.after}</Text> },
+      { key: 'what', content: <Inline space="space.100" alignBlock="baseline"><KindTag kind={d.kind} /><Text weight="semibold">{detailName(d)}</Text></Inline> },
+      { key: 'before', content: <Text color="color.text.subtle">{d.before || '—'}</Text> },
+      { key: 'after', content: <Text>{d.after || '—'}</Text> },
     ],
   }));
   const fnRowView = (a: Affected, action: React.ReactNode) => (
-    <Stack key={a.key} space="space.0">
+    <Stack key={a.id} space="space.0">
       <Box xcss={fnRow}>
         <Stack space="space.0">
           <Inline spread="space-between" alignBlock="baseline" space="space.100">
             <Inline space="space.100" alignBlock="baseline" shouldWrap>
               <Text weight="semibold">{a.fn}</Text>
-              <Muted>{a.key}</Muted>
-              <LetterTag letter={a.letter} />
+              {a.tickets.length > 0 && <Muted>{a.tickets.join(', ')}</Muted>}
+              {a.letters.map((l) => <LetterTag key={l} letter={l} />)}
               <Text color="color.text.subtle">
-                {a.uses ?? [verb[a.letter], a.data, a.alias && `(called "${a.alias}")`].filter(Boolean).join(' ')}
+                {a.uses ?? [a.letters.map((l) => verb[l]).join(', '), a.data, a.alias && `(called "${a.alias}")`].filter(Boolean).join(' ')}
               </Text>
             </Inline>
             {action}
@@ -183,7 +185,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
     <Stack space="space.0">
       <Box xcss={divider} />
       {visible.map((a) =>
-        fnRowView(a, <Button appearance="subtle" spacing="compact" onClick={() => setAffected((x) => x.filter((y) => y.key !== a.key))}>Remove</Button>),
+        fnRowView(a, <Button appearance="subtle" spacing="compact" onClick={() => setAffected((x) => x.filter((y) => y.id !== a.id))}>Remove</Button>),
       )}
     </Stack>
   );
@@ -193,10 +195,10 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
       {maybe.map((a) =>
         fnRowView(
           a,
-          added.includes(a.key) ? (
-            <Button appearance="subtle" spacing="compact" onClick={() => setAdded((x) => x.filter((k) => k !== a.key))}>Remove</Button>
+          added.includes(a.id) ? (
+            <Button appearance="subtle" spacing="compact" onClick={() => setAdded((x) => x.filter((k) => k !== a.id))}>Remove</Button>
           ) : (
-            <Button appearance="primary" spacing="compact" onClick={() => setAdded((x) => [...x, a.key])}>Add</Button>
+            <Button appearance="primary" spacing="compact" onClick={() => setAdded((x) => [...x, a.id])}>Add</Button>
           ),
         ),
       )}
@@ -228,13 +230,13 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
 
       <>
           <Stack space="space.150">
-            <Heading size="medium">{'2. Functions Affected ({affectedCount})'}</Heading>
+            <Heading size="medium">{`2. Functions Affected (${affected.length})`}</Heading>
             {affected.length > 0 ? (
               <Stack space="space.100">
                 {fnList}
                 {affected.length > FIRST && !showAll && (
                   <Inline>
-                    <Button appearance="subtle" onClick={() => setShowAll(true)}>{'Show {moreCount} More'}</Button>
+                    <Button appearance="subtle" onClick={() => setShowAll(true)}>{`Show ${affected.length - FIRST} More`}</Button>
                   </Inline>
                 )}
               </Stack>
@@ -243,7 +245,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
               <Box xcss={groupGap}>
               <Stack space="space.100">
                 <Inline space="space.100" alignBlock="baseline">
-                  <Heading size="small">{'Maybe Affected ({maybeCount})'}</Heading>
+                  <Heading size="small">{`Maybe Affected (${maybe.length})`}</Heading>
                   <AiTag>The AI's Guess</AiTag>
                 </Inline>
                 {maybeList}
@@ -304,7 +306,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
           <Buttons>
             <Button appearance="subtle" onClick={() => finish('closed')}>Tell Nobody</Button>
             <Button appearance="subtle" onClick={() => finish('waiting')}>Decide Later</Button>
-            <Button appearance="primary" isDisabled={n === 0} onClick={() => post(told.map((a) => a.key), attempt)}>
+            <Button appearance="primary" isDisabled={toldTickets.length === 0} onClick={() => post(toldTickets, attempt)}>
               {'Post to {ticketCount} Jira Tickets'}
             </Button>
           </Buttons>

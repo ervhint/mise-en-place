@@ -9,6 +9,9 @@ export type PageRecord = {
   title: string;
   state: PageState;
   fns?: Learned[]; // what the BA saved from the AI's reading; missing on records saved before U3 (they count as not learned)
+  edit?: Draft['page']; // the edit being checked (U5): ready version → newest; the draft is the check's result for it
+  checkAt?: string; // when the check of `edit` was put on the queue
+  posted?: string[]; // tickets a partial post already reached, kept while a newer edit is checked (never posted twice)
   draft?: Draft;
   readyVersion?: number;
   readyBy?: string;

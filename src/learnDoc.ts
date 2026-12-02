@@ -5,10 +5,10 @@ import { buildMatrix } from './matrix';
 import * as store from './store';
 import type { Learned, Letter, Question } from './types';
 
-const LETTERS: Letter[] = ['C', 'R', 'U', 'D'];
+export const LETTERS: Letter[] = ['C', 'R', 'U', 'D'];
 
 // The AI answers through this tool, so the answer always has this shape.
-const saveFunctions = {
+export const saveFunctions = {
   type: 'function' as const,
   function: {
     name: 'save_functions',
@@ -92,15 +92,15 @@ const GAP_SYSTEM = `You are the business analyst of this project. The CRUD Check
 Docs not read yet may fill many of them, so ask only about a gap that looks like a real omission in the project so far. Asking nothing is fine. Never repeat a question in "Already asked".
 Answer with the save_gap_questions tool.`;
 
-const args = (res: { choices: { message: { tool_calls?: { function: { arguments: unknown } }[] } }[] }) => {
+export const args = (res: { choices: { message: { tool_calls?: { function: { arguments: unknown } }[] } }[] }) => {
   const a = res.choices[0]?.message.tool_calls?.[0]?.function.arguments as unknown;
   return typeof a === 'string' ? JSON.parse(a) : a;
 };
 
-type AiFn = { name?: string; purpose?: string; tickets?: string[]; rows?: { table?: string; field?: string; letters?: string[]; otherName?: string }[] };
+export type AiFn = { name?: string; purpose?: string; tickets?: string[]; rows?: { table?: string; field?: string; letters?: string[]; otherName?: string }[] };
 
 // What this space (this project, US-25) already knows: every table and field, its other names, and the functions.
-async function projectMemory(spaceId: string, pageId: string) {
+export async function projectMemory(spaceId: string, pageId: string) {
   const known = (await store.allPages()).filter((p) => p.spaceId === spaceId && p.pageId !== pageId && p.state !== 'writing' && p.fns?.length);
   const fields = new Map<string, Set<string>>();
   for (const r of known.flatMap((p) => p.fns!.flatMap((f) => f.rows))) {
@@ -115,7 +115,7 @@ async function projectMemory(spaceId: string, pageId: string) {
 }
 
 // The AI's answer, kept to what can be true: known letters, the page's own tickets, rows with a table, functions with a name.
-function clean(fns: AiFn[], pageTickets: string[]): Learned[] {
+export function clean(fns: AiFn[], pageTickets: string[]): Learned[] {
   return fns
     .map((f) => ({
       fn: (f.name ?? '').trim(),

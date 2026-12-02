@@ -97,8 +97,10 @@ export function Notice({ look, title, children, onClose, action }: {
 }
 
 const kindLook = { Changed: 'inprogress', Added: 'success', Removed: 'removed' } as const;
+// Never squeezed: beside a long field name that wraps, the tag stays whole ("Added", not "Ad…").
+const noShrink = xcss({ minWidth: 'max-content' });
 export function KindTag({ kind }: { kind: Detail['kind'] }) {
-  return <Lozenge appearance={kindLook[kind]}>{kind}</Lozenge>;
+  return <Box xcss={noShrink}><Lozenge appearance={kindLook[kind]}>{kind}</Lozenge></Box>;
 }
 
 const stateLook = { writing: 'default', ready: 'success', review: 'moved', held: 'removed', failed: 'removed' } as const;

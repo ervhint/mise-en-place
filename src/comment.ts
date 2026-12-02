@@ -2,7 +2,7 @@
 // Used by the Review preview now and by the real post in P6, so the preview is exactly what Jira shows.
 // Order from the readers' research (docs/DESIGN.md §5, rounds 2 and 5): the exact change, the link to the page,
 // the AI's one-line summary, this ticket, what to check, other tickets, why, the @mentions, who posted it.
-import type { Affected, Draft } from './types';
+import type { Affected, Detail, Draft } from './types';
 
 type Mark = { type: string; attrs?: Record<string, string> };
 type Inline = { type: 'text'; text: string; marks?: Mark[] };
@@ -15,6 +15,11 @@ const bullets = (lines: string[]) => ({
   content: lines.map((l) => ({ type: 'listItem', content: [p(t(l))] })),
 });
 
+// A What Changed row's name: its field (or table) and what about it changed, e.g. "Phone number · Required" (Shapes S4).
+export const detailName = (d: Detail) => [d.field || d.table, d.item].filter(Boolean).join(' · ');
+// A function with its tickets, e.g. "SHOP-1 Place order".
+export const fnName = (a: Affected) => [...a.tickets, a.fn].join(' ');
+
 export function buildComment(opts: {
   draft: Draft;
   a: Affected;
@@ -26,10 +31,10 @@ export function buildComment(opts: {
   const { draft, a, others, why, mentions, pageUrl } = opts;
   const { page, change } = draft;
   const lines = change.details.map((d) =>
-    d.kind === 'Added' ? `${d.item}: added ${d.after}` : d.kind === 'Removed' ? `${d.item}: removed ${d.before}` : `${d.item}: ${d.before} → ${d.after}`,
+    d.kind === 'Added' ? `${detailName(d)}: added ${d.after}` : d.kind === 'Removed' ? `${detailName(d)}: removed ${d.before}` : `${detailName(d)}: ${d.before} → ${d.after}`,
   );
   const more = (n: number) => (n > 0 ? ` and ${n} more` : '');
-  const otherNames = others.slice(0, MAX).map((o) => `${o.key} ${o.fn}`).join(', ') + more(others.length - MAX);
+  const otherNames = others.slice(0, MAX).map(fnName).join(', ') + more(others.length - MAX);
   const content = [
     bullets(lines.length > MAX ? [...lines.slice(0, MAX), `…${more(lines.length - MAX).trim()} on the page`] : lines),
     p(t('See the change on the page', { type: 'link', attrs: { href: pageUrl } }), t(` (${page.title}, version ${page.fromVersion} → ${page.toVersion})`)),

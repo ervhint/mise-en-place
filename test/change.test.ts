@@ -1,0 +1,242 @@
+// U5: an edit to a ready doc is checked with the AI. Each test makes up its own small project (never the prepared sample docs).
+import { describe, expect, it, vi } from 'vitest';
+import api from '@forge/api';
+import { chat } from '@forge/llm';
+import * as events from '@forge/events';
+import { handler } from '../src/resolvers';
+import { trigger } from '../src/events';
+import { worker } from '../src/index';
+import { lookup } from '../src/checkEdit';
+import * as store from '../src/store';
+import type { Draft, Learned } from '../src/types';
+
+const push = (events as unknown as { push: ReturnType<typeof vi.fn> }).push;
+const call = (functionKey: string, payload: object) =>
+  handler({ call: { functionKey, payload }, context: { extension: { space: { id: 's1' } } } } as never, {} as never);
+const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as never;
+
+// Confluence: page p1 in space s1; its newest version is `newest`; each version's body says which version it is.
+const confluence = (newest: number) =>
+  vi.mocked(api.asUser().requestConfluence).mockImplementation(async (url) => {
+    const u = (url as { value: string }).value;
+    if (u.includes('users-bulk')) return ok({ results: [{ publicName: 'Ann Editor' }] });
+    const v = Number(u.match(/version=(\d+)/)?.[1] ?? newest);
+    return ok({ title: 'Orders', spaceId: 's1', version: { number: v, createdAt: '2026-12-08T10:00:00.000Z', authorId: 'a1' }, body: { storage: { value: `<p>Text of version ${v}</p>` } } });
+  });
+
+// The AI's answers, one per call, each through its tool.
+const tool = (name: string, args: object, usage = { input_tokens: 1000, output_tokens: 100 }) =>
+  ({ choices: [{ finish_reason: 'tool_use', message: { role: 'assistant', content: '', tool_calls: [{ id: 't', type: 'function', function: { name, arguments: args } }] } }], usage }) as never;
+
+const fn = (name: string, rows: Learned['rows'], tickets: string[] = []): Learned => ({ fn: name, tickets, rows });
+const order = fn('Place order', [{ entity: 'Order', field: 'Total', letters: ['C'] }], ['SHOP-1']);
+
+// A small project: the edited doc p1 (Place order), and two other learned docs in s1 and one in another space.
+async function project() {
+  await store.putPage({ pageId: 'p1', spaceId: 's1', title: 'Orders', state: 'ready', readyVersion: 2, readyBy: 'Bea Analyst', fns: [order] });
+  await store.putPage({ pageId: 'p2', spaceId: 's1', title: 'Invoices', state: 'ready', readyVersion: 1, fns: [fn('Send invoice', [{ entity: 'Order', field: 'Total', letters: ['R', 'U'] }], ['SHOP-2'])] });
+  await store.putPage({ pageId: 'p3', spaceId: 's1', title: 'Customers', state: 'ready', readyVersion: 1, fns: [fn('Add customer', [{ entity: 'Customer', field: 'Email', letters: ['C'] }])] });
+  await store.putPage({ pageId: 'x1', spaceId: 'other', title: 'Elsewhere', state: 'ready', readyVersion: 1, fns: [fn('Other total', [{ entity: 'Order', field: 'Total', letters: ['R'] }])] });
+}
+
+const change = (changes: object[], functions: object[] = [{ name: 'Place order', tickets: ['SHOP-1'], rows: [{ table: 'Order', field: 'Total', letters: ['C'] }] }]) =>
+  tool('save_change', { headline: 'Totals now include tax.', changes, functions });
+
+describe('the lookup (T-5.2, T-5.9)', () => {
+  const learned = [
+    { ...fn('By name', [{ entity: 'Customer', field: 'Phone', letters: ['R', 'U'] }], ['K-1']), id: 'a/By name' },
+    { ...fn('By other name', [{ entity: 'Customer', field: 'Phone', letters: ['R'], alias: 'mobile' }]), id: 'b/By other name' },
+    { ...fn('By table', [{ entity: 'Customer', field: '', letters: ['D'] }]), id: 'c/By table' },
+    { ...fn('Not using it', [{ entity: 'Customer', field: 'Email', letters: ['R'] }, { entity: 'Order', field: 'Phone', letters: ['R'] }]), id: 'd/Not using it' },
+  ];
+
+  it('finds every function that uses the field: by name, by another name, by table; with all its letters', () => {
+    expect(lookup(learned, [{ table: 'Customer', field: 'Phone' }])).toEqual([
+      { id: 'a/By name', fn: 'By name', tickets: ['K-1'], letters: ['R', 'U'], data: 'Phone' },
+      { id: 'b/By other name', fn: 'By other name', tickets: [], letters: ['R'], data: 'Phone', alias: 'mobile' },
+      { id: 'c/By table', fn: 'By table', tickets: [], letters: ['D'], data: 'Customer' },
+    ]);
+  });
+
+  it('finds the field by the other name the doc used, and a whole-table change finds every function on that table', () => {
+    expect(lookup(learned, [{ table: 'customer', field: 'Mobile' }]).map((a) => a.fn)).toEqual(['By other name', 'By table']);
+    expect(lookup(learned, [{ table: 'Customer', field: '' }]).map((a) => a.fn)).toEqual(['By name', 'By other name', 'By table', 'Not using it']);
+  });
+});
+
+describe('an edit starts a check on the queue', () => {
+  it('a ready doc that was edited waits for the check, with the real versions, editor and time', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    const rec = await store.getPage('p1');
+    expect(rec).toMatchObject({ state: 'review', edit: { title: 'Orders', fromVersion: 2, toVersion: 3, editedBy: 'Ann Editor', editedAt: '2026-12-08T10:00:00.000Z' } });
+    expect(rec?.draft).toBeUndefined();
+    expect(push).toHaveBeenCalledWith({ body: { pageId: 'p1', kind: 'change' } });
+  });
+});
+
+describe('the check (T-5.1, T-5.2, T-5.3, T-5.6, T-5.8)', () => {
+  it('reads both versions, finds the functions in the matrix, and the AI writes a line and a check for each', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat)
+      .mockResolvedValueOnce(
+        change(
+          [
+            { table: 'Order', field: 'Total', item: 'Rule', before: 'Without tax', after: 'With tax', kind: 'Changed' },
+            { table: 'Customer', field: 'Email', item: 'Required', before: 'No', after: 'Yes', kind: 'Changed' },
+            { table: 'Order', field: 'Total', item: 'Bad kind', before: '', after: '', kind: 'Moved' }, // not Changed, Added or Removed: dropped
+          ],
+          [{ name: 'Place order', tickets: ['SHOP-1'], rows: [{ table: 'Order', field: 'Total', letters: ['C'] }, { table: 'Order', field: 'Tax', letters: ['C'] }] }],
+        ),
+      )
+      .mockResolvedValueOnce(
+        tool('save_impact', {
+          affected: [
+            { id: 'p1/Place order', line: 'Its total changes.', check: 'Totals with tax.' },
+            { id: 'p2/Send invoice', line: 'The invoice shows the new total.', check: 'Invoice amounts.' },
+          ],
+          maybe: [
+            { id: 'p3/Add customer', howItRelates: 'Customers place orders.', line: 'Maybe the receipt.', check: 'The receipt.' },
+            { id: 'nowhere/Made up', howItRelates: 'x', line: 'x', check: 'x' }, // not a learned function: dropped
+          ],
+        }),
+      );
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+
+    const urls = vi.mocked(api.asUser().requestConfluence).mock.calls.map((c) => (c[0] as { value: string }).value);
+    expect(urls.some((u) => u.includes('version=2'))).toBe(true);
+    expect(urls.some((u) => u.includes('version=3'))).toBe(true);
+    const first = JSON.stringify(vi.mocked(chat).mock.calls[0][0]);
+    expect(first).toContain('Text of version 2');
+    expect(first).toContain('Text of version 3');
+    expect(first).not.toContain('Other total'); // another project never mixes in (US-25)
+    expect(chat).toHaveBeenCalledTimes(2); // the doc's functions after the change come with the first answer (AC-5.6)
+
+    const rec = await store.getPage('p1');
+    const d = rec?.draft as Draft;
+    expect(rec?.state).toBe('review');
+    expect(d.page).toMatchObject({ fromVersion: 2, toVersion: 3 });
+    expect(d.headline).toBe('Totals now include tax.');
+    expect(d.change.details).toEqual([
+      { table: 'Order', field: 'Total', item: 'Rule', before: 'Without tax', after: 'With tax', kind: 'Changed' },
+      { table: 'Customer', field: 'Email', item: 'Required', before: 'No', after: 'Yes', kind: 'Changed' },
+    ]);
+    expect(d.fns).toEqual([fn('Place order', [{ entity: 'Order', field: 'Total', letters: ['C'] }, { entity: 'Order', field: 'Tax', letters: ['C'] }], [])]);
+    // both changed fields are looked up: Order · Total and Customer · Email (AC-5.8); Send invoice keeps both its letters (AC-5.9)
+    expect(d.affected).toEqual([
+      { id: 'p3/Add customer', fn: 'Add customer', tickets: [], letters: ['C'], data: 'Email', line: '', check: '' },
+      { id: 'p2/Send invoice', fn: 'Send invoice', tickets: ['SHOP-2'], letters: ['R', 'U'], data: 'Total', line: 'The invoice shows the new total.', check: 'Invoice amounts.' },
+      { id: 'p1/Place order', fn: 'Place order', tickets: [], letters: ['C'], data: 'Total', line: 'Its total changes.', check: 'Totals with tax.' },
+    ]);
+    expect(d.maybe).toEqual([]); // Add customer is already sure, and the made-up one isn't learned
+  });
+
+  it('an edit that changes nothing in meaning has no functions affected, and makes only one AI call', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat).mockResolvedValueOnce(change([]));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    expect((await store.getPage('p1'))?.draft).toMatchObject({ affected: [], maybe: [] });
+    expect(chat).toHaveBeenCalledTimes(1);
+  });
+
+  it('Maybe Affected holds the AI guesses from learned functions, each with how it relates', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat)
+      .mockResolvedValueOnce(change([{ table: 'Order', field: 'Total', item: 'Rule', before: 'a', after: 'b', kind: 'Changed' }]))
+      .mockResolvedValueOnce(tool('save_impact', { affected: [], maybe: [{ id: 'p3/Add customer', howItRelates: 'Customers place orders.', line: 'L', check: 'C' }] }));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    expect((await store.getPage('p1'))?.draft?.maybe).toEqual([
+      { id: 'p3/Add customer', fn: 'Add customer', tickets: [], letters: [], data: '', uses: 'Customers place orders.', line: 'L', check: 'C' },
+    ]);
+  });
+});
+
+describe('when the check fails or the budget is used up (T-5.4)', () => {
+  it("the AI fails: Couldn't Check the Edit; Try Again runs the check again", async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat).mockRejectedValue(new Error('model down'));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    expect((await store.getPage('p1'))?.state).toBe('failed');
+    push.mockClear();
+    expect(await call('retryCheck', { pageId: 'p1' })).toEqual({ ok: true });
+    expect((await store.getPage('p1'))?.state).toBe('review');
+    expect(push).toHaveBeenCalledWith({ body: { pageId: 'p1', kind: 'change' } });
+  });
+
+  it('the budget is used up before the check: AI Budget Used Up, the edit is kept, and it is checked when the app page opens with budget left', async () => {
+    await project();
+    confluence(3);
+    vi.stubEnv('AI_CAP_USD', '3');
+    await store.addSpend(3);
+    await trigger({ page: { id: 'p1' } });
+    expect(await store.getPage('p1')).toMatchObject({ state: 'held', edit: { fromVersion: 2, toVersion: 3 } });
+    expect(push).not.toHaveBeenCalled();
+    vi.stubEnv('AI_CAP_USD', '15');
+    vi.mocked(api.asUser().requestConfluence).mockResolvedValueOnce(ok({ results: [{ id: 'p1', title: 'Orders', version: { number: 3, createdAt: '2026-12-08T10:00:00.000Z' } }] }));
+    await call('listDocs', {});
+    expect((await store.getPage('p1'))?.state).toBe('review');
+    expect(push).toHaveBeenCalledWith({ body: { pageId: 'p1', kind: 'change' } });
+    vi.unstubAllEnvs();
+  });
+
+  it('the budget runs out between the two calls: AI Budget Used Up, and nothing half-made is kept', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat).mockResolvedValueOnce(
+      tool('save_change', { headline: 'H', changes: [{ table: 'Order', field: 'Total', item: 'Rule', before: 'a', after: 'b', kind: 'Changed' }], functions: [] }, { input_tokens: 1_000_000, output_tokens: 0 }),
+    ); // $4: past the $3 cap
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    const rec = await store.getPage('p1');
+    expect(rec?.state).toBe('held');
+    expect(rec?.draft).toBeUndefined();
+    expect(chat).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a second edit before the BA decides (T-5.5)', () => {
+  it('replaces the draft: one check from the ready version to the newest; an older check that ends late is dropped', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat).mockResolvedValueOnce(change([]));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    expect((await store.getPage('p1'))?.draft).toBeDefined();
+
+    confluence(4);
+    await trigger({ page: { id: 'p1' } });
+    const rec = await store.getPage('p1');
+    expect(rec).toMatchObject({ state: 'review', edit: { fromVersion: 2, toVersion: 4 } });
+    expect(rec?.draft).toBeUndefined();
+
+    vi.mocked(chat).mockResolvedValueOnce(change([]));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    expect((await store.getPage('p1'))?.draft?.page.toVersion).toBe(4);
+    expect(JSON.stringify(vi.mocked(chat).mock.calls.at(-1)![0])).toContain('Text of version 2');
+  });
+
+  it('keeps the tickets already posted, so a ticket is never posted twice', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat).mockResolvedValueOnce(change([]));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    const rec = (await store.getPage('p1'))!;
+    await store.putPage({ ...rec, draft: { ...rec.draft!, posted: ['SHOP-2'] } }); // a post that reached only SHOP-2
+
+    confluence(4);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat).mockResolvedValueOnce(change([]));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    expect((await store.getPage('p1'))?.draft?.posted).toEqual(['SHOP-2']);
+  });
+});

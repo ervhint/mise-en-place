@@ -6,7 +6,7 @@ import { invoke, router } from '@forge/bridge';
 import type { Learned, PageView } from '../types';
 import { Learn, ticketLine } from './learn';
 import { Review } from './review';
-import { AiTag, budgetText, Buttons, LetterTag, LinkButton, Muted, Notice, tableEnd, verb } from './ui';
+import { AiTag, budgetText, Buttons, LetterTag, LinkButton, Muted, Notice, tableEnd, verb, waitBox } from './ui';
 
 // "Title, version 4, marked ready by Name, 5 Dec 2026" (the date in the reader's own format).
 const readyLine = (v: PageView) =>
@@ -90,6 +90,13 @@ export const PageWindow = ({ onClose, pageId, onSeeDictionary }: { onClose?: () 
   useEffect(() => {
     load();
   }, []);
+  // The AI checks an edit on the queue: look again every 3 seconds until the draft is there (or the check failed).
+  const checking = v?.state === 'review' && !v.draft;
+  useEffect(() => {
+    if (!checking) return;
+    const t = setTimeout(load, 3000);
+    return () => clearTimeout(t);
+  }, [v]);
 
   if (failed) {
     return (
@@ -103,6 +110,19 @@ export const PageWindow = ({ onClose, pageId, onSeeDictionary }: { onClose?: () 
   if (v.state === 'writing') return <Learn view={v} onClose={close} />;
   if (v.state === 'ready') return <ReadyInfo v={v} close={close} onSeeDictionary={onSeeDictionary} />;
   if (v.state === 'review' && v.draft) return <Review view={v} onClose={close} />;
+  if (checking) {
+    return (
+      <Stack space="space.300">
+        <Heading size="medium">{`Checking the Edit to "${v.title}" with AI`}</Heading>
+        <Box xcss={waitBox}>
+          <Stack space="space.200" alignInline="center">
+            <Spinner size="large" label="Checking the edit with AI" />
+            <Muted>This takes about a minute. Keep this window open.</Muted>
+          </Stack>
+        </Box>
+      </Stack>
+    );
+  }
 
   if (v.state === 'held') {
     return (

@@ -28,7 +28,7 @@ describe('noticing edits', () => {
     await trigger({ page: { id: 'p1' } });
     const rec = await store.getPage('p1');
     expect(rec?.state).toBe('review');
-    expect(rec?.draft?.page).toEqual({ title: 'Page p1', fromVersion: 2, toVersion: 3, editedBy: 'Ann Editor', editedAt: '2026-12-03T10:00:00.000Z' });
+    expect(rec?.edit).toEqual({ title: 'Page p1', fromVersion: 2, toVersion: 3, editedBy: 'Ann Editor', editedAt: '2026-12-03T10:00:00.000Z' });
   });
 
   it('a second edit before the decision moves the same draft on (US-16)', async () => {
@@ -37,7 +37,7 @@ describe('noticing edits', () => {
     await trigger({ page: { id: 'p1' } });
     confluence({ p1: 5 });
     await trigger({ page: { id: 'p1' } });
-    expect((await store.getPage('p1'))?.draft?.page).toMatchObject({ fromVersion: 3, toVersion: 5 });
+    expect((await store.getPage('p1'))?.edit).toMatchObject({ fromVersion: 3, toVersion: 5 });
   });
 
   it('leaves a Writing page and a Not Requirement Specs page alone', async () => {
@@ -48,7 +48,7 @@ describe('noticing edits', () => {
     await trigger({ page: { id: 'w' } });
     await trigger({ page: { id: 'n' } });
     expect((await store.getPage('w'))?.state).toBe('writing');
-    expect((await store.getPage('n'))?.draft).toBeUndefined();
+    expect((await store.getPage('n'))?.edit).toBeUndefined();
   });
 
   it('Docs in This Space finds a newer version whose event never came', async () => {
@@ -57,7 +57,7 @@ describe('noticing edits', () => {
       .mockResolvedValueOnce(ok({ results: [{ id: 'p1', title: 'Page p1', version: { number: 4, createdAt: '2026-12-03T10:00:00.000Z', authorId: 'a1' } }] }))
       .mockResolvedValue(ok({ results: [{ publicName: 'Ann Editor' }] }));
     expect(await call('listDocs', {}, 's1')).toEqual([{ pageId: 'p1', title: 'Page p1', state: 'review', notReq: false }]);
-    expect((await store.getPage('p1'))?.draft?.page.toVersion).toBe(4);
+    expect((await store.getPage('p1'))?.edit?.toVersion).toBe(4);
   });
 
   it('lists every page when Confluence answers in several pieces', async () => {

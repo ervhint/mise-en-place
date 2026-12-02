@@ -20,9 +20,12 @@ export async function getPageInfo(pageId: string, app?: boolean): Promise<PageIn
   return null;
 }
 
-// The page's words and tables (Confluence storage format) and the version they are from. Asked as the app: the AI worker has no user.
-export async function getPageBody(pageId: string): Promise<PageInfo & { body: string }> {
-  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${pageId}?body-format=storage`);
+// The page's words and tables (Confluence storage format) and the version they are from: the newest, or the one asked for.
+// Asked as the app: the AI worker has no user.
+export async function getPageBody(pageId: string, version?: number): Promise<PageInfo & { body: string }> {
+  const res = await api
+    .asApp()
+    .requestConfluence(version ? route`/wiki/api/v2/pages/${pageId}?body-format=storage&version=${version}` : route`/wiki/api/v2/pages/${pageId}?body-format=storage`);
   if (!res.ok) throw new Error(`Couldn't read the page: Confluence answered ${res.status}`);
   const p = (await res.json()) as { title: string; spaceId: string | number; version?: Version; body?: { storage?: { value?: string } } };
   return { title: p.title, spaceId: String(p.spaceId), version: p.version, body: p.body?.storage?.value ?? '' };
