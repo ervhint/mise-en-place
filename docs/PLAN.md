@@ -17,7 +17,7 @@ Whoever writes the requirements in Confluence: a BA, a product owner or a PM. It
 - Closest neighbours (none does the whole thing): Jira Planner (before the build only), WikiFix, easeRequirements AI (hand-made links, on request), Allstacks (outside Atlassian), suspect links.
 - Found in P3 research (2026-11-19): Confluence's own **Rovo "Summarize changes"** writes prose about page changes, but only when a reader asks. It skips macros, images and links, finds no affected functions, and tells no Jira ticket. Atlassian Community answers (Oct 2025) say to build that yourself with Automation plus a Rovo agent. So the gap holds, but the demo and the submission must say how we differ: the summary is pushed, field-level, includes the unlinked functions, and is posted per ticket. Details: docs/DESIGN.md §5.
 
-### Golden path (agreed 2026-11-19; updated 21 Nov, chat 08, to match the prototype 3.84.0; example in docs/EXAMPLE-PROJECT.md)
+### Golden path (agreed 2026-11-19; updated 21 Nov, chat 08; checked 2 Dec against the prototype 3.87.0: same steps; the clinic names are sample data, which rule 27 allows; example in docs/EXAMPLE-PROJECT.md)
 The journey a judge follows on their own site. Example: a **Clinic Booking** project, with its own Confluence space and Jira project (key CLINIC). There are five requirement pages, each linked to one ticket: *Register patient* (CLINIC-1, creates the phone number, optional), *Edit patient profile* (CLINIC-2, updates it), *Book appointment* (CLINIC-3), *Send reminder SMS* (CLINIC-4, reads it as "patient mobile"; nobody linked it to the phone number), and *Cancel appointment* (CLINIC-5).
 
 1. Install the app. Open the space → Space apps → Mise en Place. It opens on **Get Started** because nothing is learned yet. Click "Load Sample Data": the Clinic Booking pages and tickets appear, linked.
@@ -53,9 +53,9 @@ Not aimed for: Atlassian MCP, Teamwork Graph, Marketplace (a listed app can't be
 | | What |
 | --- | --- |
 | **Must** (the core, end to end first) | 1 Learn (with the CRUD check), 2 Find, 3 Review, 4 Tell, the matrix page (read-only), Load Sample Data (pages and tickets only, nothing learned), the per-site AI cap, 6 Anything missing (the AI's questions; Must since 21 Nov) |
-| **Should** (after the core, one at a time) | 5 Ask it first (Rovo agent), 7 The old thing (layer 1) |
-| **Could** (only if time) | 8 Apply (layer 2), 9 Fix the matrix on its page |
-| **Won't** (the video's "what's next") | Bigger drafts (test cases, sections, ER diagrams); Word or Excel docs on the ticket; finding testers from a Tester field or test tickets; Confluence live docs (pages only for now, §5); a project as one part of a shared space (a page tree), for teams with several projects in one space (DESIGN §5, round 10) |
+| **Should** (after the core, one at a time) | 5 Ask it first (Rovo agent). ~~7 The old thing (layer 1)~~ cut 2 Dec |
+| **Could** (only if time) | ~~8 Apply (layer 2), 9 Fix the matrix on its page~~ cut 2 Dec |
+| **Won't** (the video's "what's next") | The old thing, Apply and Fix the matrix (cut 2 Dec: no days left, §4); bigger drafts (test cases, sections, ER diagrams); Word or Excel docs on the ticket; finding testers from a Tester field or test tickets; Confluence live docs (pages only for now, §5); a project as one part of a shared space (a page tree), for teams with several projects in one space (DESIGN §5, round 10) |
 | **Never** | Reading a function list a team writes itself; connecting a team's own "ready" status |
 
 ### Rules the app keeps
@@ -143,14 +143,14 @@ The sample has one function per doc, one ticket per function, and a demo change 
 | --- | --- | --- | --- |
 | S1 | A doc can have several functions | U3 (AC-3.1) | one function per page record |
 | S2 | A function is known by its page and its name, not by its name alone: two docs can both have a "Search" | U3 (AC-3.11) | `buildMatrix` keys functions by name, so one of two same-named functions disappears |
-| S3 | The AI reads any doc layout: plain prose, user stories, tables, Confluence's own templates, not only the sample's Purpose / Steps / Field table / Rules. "What It Does" is the AI's one line about the function | U3 (AC-3.12) | `purpose` is "one line from the doc's Purpose" |
-| S4 | A change can touch several fields in several tables. Each What Changed row names its field ("Phone number · Required: No → Yes"), and the matrix lookup runs for every changed field | U5 (AC-5.8) | rows say "Required: No → Yes"; one `change.data` per draft |
+| S3 | The AI reads any doc layout: plain prose, user stories, tables, Confluence's own templates, not only the sample's Purpose / Steps / Field table / Rules. "What It Does" is the AI's one line about the function | U3 (AC-3.12) | one `{functionPurpose}` per function |
+| S4 | A change can touch several fields in several tables. Each What Changed row names its field ("Phone number · Required: No → Yes"), and the matrix lookup runs for every changed field | U5 (AC-5.8) | rows are `{changedItem}`: `{oldValue}` → `{newValue}`, without the field's name; one `change.data` per draft |
 | S5 | An affected function keeps every letter it has on the changed data (for example reads and updates it). How its row shows two letters is drawn for Laras first | U5 (AC-5.9) | one letter per affected function |
 | S6 | How many Jira tickets a function has (none, one or several): §6 Q17 | U3, U6 | one ticket per function, and the ticket key is the function's ID |
 
 ## 4. Build phases and units
 
-*P5, 21 Nov 2026. The workflow's `/to-tickets` skill isn't installed, so the units use the workflow's own format (P5a).*
+*P5, 21 Nov 2026; checked 2 Dec against the prototype 3.87.0 (rule 27) and a new calendar. The units use the workflow's own format (P5a). `/to-tickets` is installed; the units already follow its rules (Depends on = the blocking edges), so it wasn't run again.*
 
 ### How every unit is built
 1. One unit per chat (workflow rule 14). Load `ponytail`, write the tests first (`tdd`), build, run `better-interface` on every UI change, and show Laras every new app word before `forge deploy`. Then check it on the developer site with Claude in Chrome (Ctrl+Shift+R after a deploy).
@@ -160,6 +160,17 @@ The sample has one function per doc, one ticket per function, and a demo change 
 5. Design for real data: check every screen with 0, 1 and 1,000 items (fields, functions, docs, people).
 6. Unit tests mock Forge (`@forge/api`, `@forge/bridge`, `@forge/kvs`, and `@forge/llm` and `@forge/events` once they're added). Browser tests run on the developer site, in the sample's space. No test names the sample: unit tests make up their own examples, and browser tests take their expected answers from the sample's file (today docs/EXAMPLE-PROJECT.md) (docs/TESTS.md, How the tests run).
 7. Follow §3 Shapes for any project: nothing is shaped around the sample's counts (one function per doc, one ticket per function, one field per change).
+8. Rule 27: the prototype shows every value as a `{placeholder}`, real site values included. Each unit puts the real value back on the screens it makes real, with the right word for one and for many ("1 Ticket", "2 Tickets"), and deletes the placeholder. Drawings for Laras use placeholders too, never the sample's names. U7 checks that none is left (AC-7.3). Which unit makes which placeholders real (prototype 3.87.0):
+
+| Unit | Placeholders it makes real |
+| --- | --- |
+| U1 | `{pageTitle}` everywhere (`PAGE` in `src/resolvers/index.ts`); See the Change's top line (`{fromVersion}`, `{toVersion}`, `{editorName}`, `{editedAt}`); the counts and search text in Docs in This Space |
+| U2 | the Jira list `{jiraSpaceKey} ({jiraSpaceName})` |
+| U3 | What the App Learned and every learned view (function, table and field names, `{functionPurpose}`, `{otherName}`, `{ticketKey}`); the Ready window line (`{readyVersion}`, `{baName}`, `{readyDate}`); the budget line (`{usedAmount}`, `{capAmount}`); the doc counts, the table pager, `+{moreCount} more`, `Version {readyVersion}`, the learned views' search text |
+| U4 | Questions From the AI: `{aiQuestion}`, the counts, the dates, `{clientAnswer}`, the search text |
+| U5 | See the Change sections 1–2: `{changeHeadline}`, `{changedItem}`, `{oldValue}` → `{newValue}`, `{impactLine}`, `{whatToCheck}`, `{howItRelates}`, the counts, `Show {moreCount} More` |
+| U6 | the people (`{assigneeName}`, `{watcherName}`, the reviewer); the Post button and the posting windows (`{ticketCount}`, `{ticketKeys}`, `{postedCount}`, `{personNames}`); the comment preview (so it is the real post again, AC-6.3); the Change Log; Changes Posted |
+| U7 | none left |
 
 ### Build phases
 
@@ -170,34 +181,36 @@ The sample has one function per doc, one ticket per function, and a demo change 
 | C. Learn with the AI | U3, U4 | Mark the sample docs ready: the AI learns them, and the matrix, dictionary, function list, CRUD Check and questions are real |
 | D. Find, Review, Tell | U5, U6, U9 | Make the sample's demo change: See the Change finds the function nobody linked, Post puts one comment on each ticket in Jira, and the AI checks the open questions against the change |
 | E. Ready for a judge | U7 | Get Started on an empty space, nothing pretend anywhere. **Checkpoint: the golden path works end to end** |
-| F. After the core (Should) | U8, U10 | The Rovo agent; places that still say the old thing |
-| G. Only if time (Could) | U11, U12 | Apply a fix; fix a misread cell |
+| F. After the core (Should) | U8 (~~U10~~ cut 2 Dec) | The Rovo agent |
+| G. Only if time (Could) | ~~U11, U12~~ cut 2 Dec | — |
 
 ### Order and calendar
 
 | # | Unit | Target (WIB) | Model · effort (workflow §9) |
 | --- | --- | --- | --- |
-| 1 | U0 Test setup and architecture | Sun 22 Nov | Opus 5.5 · high (the architecture; Fable isn't available to Laras) |
-| 2 | U1 Notice real edits | Mon 23 Nov | Sonnet 5.5 · medium |
-| 3 | U2 Load Sample Data | Tue 24 Nov | Sonnet 5.5 · medium |
-| 4 | U3 Learn a doc with the AI | Wed 25 – Thu 26 Nov | Opus 5.5 · medium |
-| 5 | U4 The AI's questions at Learn | Fri 27 Nov | Sonnet 5.5 · medium |
-| 6 | U5 Check the change with the AI | Sat 28 – Sun 29 Nov | Opus 5.5 · medium |
-| 7 | U6 Post to Jira, and the matrix follows | Mon 30 Nov – Tue 1 Dec | Sonnet 5.5 · medium |
-| 8 | U9 Questions follow the changes | Wed 2 Dec | Sonnet 5.5 · medium |
-| 9 | U7 Ready for a judge | Thu 3 – Fri 4 Dec | Opus 5.5 · medium (browser checks) |
-| 10 | U8 Ask It First (Rovo agent) | Sun 6 – Mon 7 Dec | Sonnet 5.5 · medium |
-| 11 | U10 The Old Thing | Tue 8 – Wed 9 Dec | Opus 5.5 · medium |
-| 12 | U11, U12 | only if time, by Tue 15 Dec | Sonnet 5.5 · medium |
+| 1 | U0 Test setup and architecture | done Sun 22 Nov | Opus 5.5 · high (the architecture; Fable isn't available to Laras) |
+| 2 | U1 Notice real edits | Thu 3 Dec | Sonnet 5.5 · medium |
+| 3 | U2 Load Sample Data | Fri 4 Dec | Sonnet 5.5 · medium |
+| 4 | U3 Learn a doc with the AI | Sat 5 – Sun 6 Dec | Opus 5.5 · medium |
+| 5 | U4 The AI's questions at Learn | Mon 7 Dec | Sonnet 5.5 · medium |
+| 6 | U5 Check the change with the AI | Tue 8 – Wed 9 Dec | Opus 5.5 · medium |
+| 7 | U6 Post to Jira, and the matrix follows | Thu 10 – Fri 11 Dec | Sonnet 5.5 · medium |
+| 8 | U9 Questions follow the changes | Sat 12 Dec | Sonnet 5.5 · medium |
+| 9 | U7 Ready for a judge | Sun 13 Dec | Opus 5.5 · medium (browser checks) |
+| 10 | U8 Ask It First (Rovo agent) | Mon 14 Dec, only if U7 is accepted | Sonnet 5.5 · medium |
+| — | The install link on a second site (§6 Q14) and the big sample set (For P7, below) | Tue 15 Dec | Opus 5.5 · medium (browser checks) |
+| — | ~~U10 The Old Thing, U11, U12~~ | cut 2 Dec: Won't (the video's "what's next") | — |
 
-Then P7a test (Wed 16 – Fri 18 Dec, G6), P7b ship (Sat 19 – Sun 20 Dec, G7), and submit on Mon 21 Dec. Hard deadline: Wed 23 Dec, 03:00 WIB. The golden path should work by Sat 5 Dec (the brief's calendar said about 12 Dec).
+Then P7a test (Wed 16 – Fri 18 Dec, G6), P7b ship (Sat 19 – Sun 20 Dec, G7), and submit on Mon 21 Dec. Hard deadline: Wed 23 Dec, 03:00 WIB; Mon 21 – Wed 23 Dec is the spare time. The golden path should work by Sun 13 Dec (the brief's calendar said about 12 Dec).
+
+*New calendar, 2 Dec: U1 was due 23 Nov, and 23 Nov – 2 Dec went to the rule 27 rework. Each unit keeps the days it had (1 day up to 3h, 2 days for 4–5h); there were no days left for U10, U11 and U12.*
 
 **Why this order**
 - U1 and U2 need no AI, so they don't wait for the payment method. U1 also answers the riskiest question first: does Confluence's edit event really arrive? (§6 Q2). Every later step listens to it. (PROGRESS, chat 08: the first build unit reads the real change from the page versions.)
 - Then the golden path in its own order: Learn (U3, U4), Find (U5), Tell (U6), the questions after a change (U9), and the judge's start (U7).
 - US-51, the AI's questions, is a Must since 21 Nov (Laras: "it's the heart of everything"): U4 at Learn, U9 after a change. U9 keeps its number but is built before U7.
-- The Shoulds come after the checkpoint, the Rovo agent first (the Best Agents bonus).
-- **Timebox (workflow rule 5):** on Thu 10 Dec (80% of P6), stop starting new units, and finish or cut what's open. The core must work by then.
+- The one Should left, the Rovo agent (the Best Agents bonus), comes after the checkpoint. U10 (Should), U11 and U12 (Could) are cut (2 Dec).
+- **Timebox (workflow rule 5):** P6 runs Thu 3 – Tue 15 Dec. From Sat 12 Dec (80% of P6), start no Should until U7 is accepted. If U7 isn't accepted by Mon 14 Dec, U8 is cut too, and the core is finished first.
 
 ### U0 — Test setup and architecture  (Must · setup)
 Covers: none (every unit needs it)      Screens: none      Depends on: none      Est: 2h
@@ -210,7 +223,7 @@ Tests: T-0.1 (unit), T-0.2 (unit), T-0.3 (CI), T-0.4 (review)
 
 ### U1 — Notice real edits  (Must · demo-critical)
 Covers: US-01, US-08, US-16, US-17, US-18, US-25      Screens: S-01, S-05 Docs in This Space, S-04 (top line)      Depends on: U0      Est: 3h
-Replaces: "Pretend an Edit"; the fixed "version 1 → 2, edited by Maya Lestari, 19 Nov, 14:20"; the 250-page limit in `listDocs`.
+Replaces: "Pretend an Edit"; the draft's fixed versions 1 → 2 (`draftFor`); the `{pageTitle}` placeholder (`PAGE` in `src/resolvers/index.ts`) and the other U1 placeholders (§4 rule 8); the 250-page limit in `listDocs`.
 Acceptance (Given/When/Then):
 - AC-1.1 Given a ready doc, when someone publishes an edit in Confluence, then within a minute its status under the title and in Docs in This Space is "Change to Review", and See the Change's top line names the real versions, editor and time.
 - AC-1.2 Given a doc with a change to review, when it is edited again before the BA decides, then the same draft now runs from the ready version to the newest one (for example "version 3 → 5"). There is still one draft (US-16).
@@ -225,7 +238,7 @@ Note: What Changed and Functions Affected still show the example change until U5
 
 ### U2 — Load Sample Data for real  (Must · demo-critical)
 Covers: US-30, US-31 (step 1), US-32      Screens: S-05 Get Started      Depends on: U0      Est: 3h
-Replaces: the pretend loading (`loadSampleData` only waits and sets `sampleLoaded`); the fixed Jira list "CLINIC (Clinic Booking)".
+Replaces: the pretend loading (`loadSampleData` only waits and sets `sampleLoaded`); the one-item Jira list (`jiraSpaces` in `src/frontend/space.tsx`).
 Before it starts: the app also installed on the site's Jira, plus the Jira and Confluence write scopes (Laras runs `forge install --upgrade` in cmd if asked). First check that a Confluence screen can reach Jira.
 Acceptance (Given/When/Then):
 - AC-2.1 Given a space without the sample pages and a Jira project the judge can create tickets in, when the judge picks the project and clicks Load Sample Data, then the space gets the sample requirement pages and the project gets one ticket per page. Each page links its ticket and each ticket links its page. Nothing is learned (decision, 19 Nov).
@@ -239,8 +252,8 @@ Open for this unit: who the sample tickets are assigned to (§6 Q9).
 
 ### U3 — Learn a doc with the AI  (Must · demo-critical)
 Covers: US-02, US-04, US-05, US-06, US-21, US-23, US-40, US-41      Screens: S-02, S-03, S-03b, S-05 (AI budget line, CRUD Matrix, Data Dictionary, Function List, CRUD Check)      Depends on: U1      Est: 5h
-Replaces: `learnedFor`, `docForTitle` and `DocKey` in `src/mock.ts`; `buildMatrix`'s order by the sample's page titles (it moves to `src/matrix.ts`; the new order is Laras's call when U3 starts); the pretend budget ($0.18 + $0.09 a doc); the switches "The AI budget is used up", "The AI fails", "The AI finds nothing in the doc" and "Some docs are thin".
-Before it starts: the payment method is on the Developer Space (added 21 Nov). Check the Forge LLM docs, models and prices (new models were expected from 23 Nov). Ask Laras §6 Q17 (how many tickets a function has), with a drawing.
+Replaces: `learnedFor`, `docForTitle` and `DocKey` in `src/mock.ts`; `BA` where a doc is marked ready (AC-3.4); `buildMatrix`'s order by the mock's function list (`lifeCycle`; it moves to `src/matrix.ts`; the new order is Laras's call when U3 starts); `current()` in `src/resolvers/index.ts` (since 3.87 it counts a doc as learned only if its function name starts with `{`, so real AI results would show as not learned); the U3 placeholders (§4 rule 8); the pretend budget ($0.18 + $0.09 a doc); the switches "The AI budget is used up", "The AI fails", "The AI finds nothing in the doc" and "Some docs are thin".
+Before it starts: the payment method is on the Developer Space (added 21 Nov). Check the Forge LLM docs, models and prices (check what changed since 23 Nov). Ask Laras §6 Q17 (how many tickets a function has), with a drawing.
 Acceptance (Given/When/Then):
 - AC-3.1 Given a doc in Writing, when the BA clicks Mark as Ready → Yes, Read It, then the AI reads that version of the page (words and tables) with this space's project memory, and What the App Learned shows every function it found. Each function has its own Table · Field · What It Does table and its ticket (one block per function, Figma version 18: https://www.figma.com/design/jXwanS62F7wfBu8HgJVxUO?node-id=36-343).
 - AC-3.2 Given a learned doc that names a field, when a doc that calls the same field by another name is learned, then the AI links the two by itself (US-05), and the Data Dictionary shows the other name under Also Called (golden path today: "patient mobile" = Phone number).
@@ -259,7 +272,7 @@ If it doesn't fit one chat, split it here: (a) the reading, the budget and Save;
 
 ### U4 — The AI's questions at Learn  (Must · demo-critical, golden path step 4)
 Covers: US-51 (the questions at Learn), US-06 (the gap questions), US-25      Screens: S-05 Questions From the AI      Depends on: U3      Est: 2h
-Replaces: `questionsByDoc` and `gapText` in `src/mock.ts`; the single `answers` key.
+Replaces: `questionsFor` and `gapQuestionsFor` in `src/mock.ts`; the single `answers` key; the U4 placeholders (§4 rule 8).
 Acceptance (Given/When/Then):
 - AC-4.1 Given a doc being learned, when the AI reads it, then the same reading also writes the questions the doc leaves open, knowing the whole project. When the BA saves, they appear in New, and "From the Doc" links the page.
 - AC-4.2 Given the CRUD Check gaps after this doc, when the AI reads it, then it writes a question for each gap it thinks is worth asking, never one it asked before. Each links to the CRUD Check searched for its table.
@@ -270,7 +283,7 @@ Tests: T-4.1 (e2e, golden path), T-4.2 (e2e), T-4.3 (unit), T-4.4 (unit), T-4.5 
 
 ### U5 — Check the change with the AI  (Must · demo-critical: the wow)
 Covers: US-08, US-09, US-13 (the AI part), US-16, US-41      Screens: S-04 sections 1–2, S-01      Depends on: U1, U3      Est: 4h
-Replaces: `draftFor` (the same phone-number change on every edit); "The AI fails" for edits.
+Replaces: `draftFor` (the same placeholder change on every edit); "The AI fails" for edits; the U5 placeholders (§4 rule 8).
 Acceptance (Given/When/Then):
 - AC-5.1 Given an edit to a ready doc (U1), when the check runs, then What Changed shows the AI's headline and before → after rows from the two real versions, in the one format every edit gets. An edit that changes nothing in meaning has 0 functions affected.
 - AC-5.2 Given the data the change touches, when the app looks down this space's matrix, then Functions Affected lists every learned function that uses that data (by field, by another name the AI linked, or by table for table-level rows), with its ticket and letters, including functions nobody linked. The sample's demo change finds the Functions Affected written in its file (golden path today: Phone number → Register patient, Edit patient profile, Send reminder SMS).
@@ -286,7 +299,7 @@ How it works: two AI calls per change. (1) The two versions → what changed and
 
 ### U6 — Post to Jira, and the matrix follows the doc  (Must · demo-critical)
 Covers: US-10, US-11, US-12, US-13, US-14, US-15, US-19, US-20, US-23 (owner), US-24 (people), US-25      Screens: S-04 sections 2–4 and after the decision, S-06, S-05 Change Log and Traceability      Depends on: U5      Est: 4h
-Replaces: the made-up people (`BA` = Maya Lestari, `ticketPeople`, the draft's Dita, Bayu, Rudi and Sari); the pretend posting; "Posting fails on one ticket"; the single `changeLog` key.
+Replaces: the made-up people (`ticketPeople`, the draft's people and reviewer in `src/mock.ts`); the comment preview's placeholders (`shown` in `src/frontend/review.tsx`), so the preview is the real post again; the other U6 placeholders (§4 rule 8); the pretend posting; "Posting fails on one ticket"; the single `changeLog` key.
 Acceptance (Given/When/Then):
 - AC-6.1 Given a draft, when See the Change opens, then Who Is Informed lists the real people on the told tickets: whoever is or was assigned (Jira's history) and the watchers. Assignees are ticked, watchers aren't.
 - AC-6.2 Given many people (for example 40 people on 15 tickets), when Who Is Informed shows them, then it stays easy to read. The layout is drawn for Laras first and built after her yes.
@@ -305,7 +318,7 @@ Replaces: Prototype Controls (the menu item and `setFlags`, `pretendEdit`, `rese
 Acceptance (Given/When/Then):
 - AC-7.1 Given a space where nothing is learned, when Mise en Place opens, then Get Started opens, every tick comes from real data, and each step's one button leads to the next thing to do.
 - AC-7.2 Given the golden path (§1, steps 1–9) on the developer site, when it runs end to end, then nothing is pretend: every text on every screen comes from the docs (by the AI, tagged), is worked out by the app, comes from Confluence or Jira, or is a label Laras approved (checked against internal/TEXT-SOURCES.md).
-- AC-7.3 Given the menu, then Prototype Controls are gone. "Reset Everything" stays only in the development environment, for tests and the demo video (§6 Q13).
+- AC-7.3 Given the menu, then Prototype Controls are gone. "Reset Everything" stays only in the development environment, for tests and the demo video (§6 Q13). A search of `src/` finds no `{placeholder}` left on a screen (rule 27, §4 rule 8).
 - AC-7.4 Given 100 learned docs (a unit test with mocked storage), when the app page opens, then it answers in under 5 s (it reads the records in batches, not one call per page).
 Tests: T-7.1 (e2e, golden path), T-7.2 (e2e, golden path, the full run), T-7.3 (review + e2e), T-7.4 (unit)
 Checkpoint: when U7 is accepted, the golden path works end to end (workflow P6 step 5).
@@ -327,7 +340,7 @@ Acceptance (Given/When/Then):
 - AC-9.2 Given a question in Waiting for the Client, then "waiting for the client" shows on the affected tickets, the way Laras picks when this unit starts (§6 Q12).
 Tests: T-9.1 (e2e), T-9.2 (e2e)
 
-### U10 — The Old Thing: places that still say it  (Should)
+### U10 — The Old Thing: places that still say it  (Should · cut 2 Dec: Won't)
 Covers: US-52      Screens: S-04 (a new part, drawn first)      Depends on: U5      Est: 3h
 Acceptance (Given/When/Then):
 - AC-10.1 Given a change, when it is checked, then the draft also lists the places in the other ready docs that still say the old thing, each with a link and a suggested fix. The AI reads only the docs of the affected functions, to keep the cost low.
@@ -335,13 +348,13 @@ Acceptance (Given/When/Then):
 Tests: T-10.1 (e2e), T-10.2 (review)
 Not now (proposal, §6 Q15): edits to those pages joining the same draft.
 
-### U11 — Apply a simple fix  (Could)
+### U11 — Apply a simple fix  (Could · cut 2 Dec: Won't)
 Covers: US-53      Screens: S-04      Depends on: U10      Est: 2h
 Acceptance (Given/When/Then):
 - AC-11.1 Given a suggested fix that is a table value or one sentence, when the BA clicks Apply, then the app writes it into the page as a new version (undone from the page history), and doesn't count its own edit as a new change.
 Tests: T-11.1 (e2e), T-11.2 (unit)
 
-### U12 — Fix a misread cell  (Could)
+### U12 — Fix a misread cell  (Could · cut 2 Dec: Won't)
 Covers: US-54      Screens: S-05 CRUD Matrix      Depends on: U7      Est: 2h
 Acceptance (Given/When/Then):
 - AC-12.1 Given the CRUD Matrix, when someone fixes a misread cell, then the fix is saved with who and when, nobody is told, and the fix is kept when the doc is read again.
@@ -362,11 +375,11 @@ Tests: T-12.1 (e2e), T-12.2 (unit)
 | US-11 | U6 | US-20 | U6 | US-51 | U4, U9 |
 | US-25 | U1, U4, U6 | | | | |
 
-Should: US-50 → U8, US-52 → U10. Could: US-53 → U11, US-54 → U12. Removed: US-03, US-07, US-22.
+Should: US-50 → U8; US-52 → U10 (cut 2 Dec). Could: US-53 → U11, US-54 → U12 (both cut 2 Dec). Removed: US-03, US-07, US-22.
 
 ### For P7 (don't forget)
 - **The setup instructions (README) say: "Use one Confluence space per project."** Some teams keep several projects in one space, and Mise en Place keeps one matrix per space (US-25; DESIGN §5, round 10). Checked by T-P7.7.
-- **Before P7a, the big sample set** (Laras's reminder, chat 08): many requirement docs that read like a real team's work, plus some meeting notes, on the developer site. It tests N-8 and gives the demo a real size. Ask Laras before creating anything. Learning N docs costs about N × the cost per reading (from U3).
+- **Before P7a, the big sample set** (Laras's reminder, chat 08; Tue 15 Dec): many requirement docs that read like a real team's work, plus some meeting notes, on the developer site. It tests N-8 and gives the demo a real size. Ask Laras before creating anything. Learning N docs costs about N × the cost per reading (from U3).
 
 ## 5. Decisions log
 
@@ -408,6 +421,9 @@ Should: US-50 → U8, US-52 → U10. Could: US-53 → U11, US-54 → U12. Remove
 | 2026-11-21 | Tests never use the prepared sample docs (the clinic pages, tickets, names): each test makes up its own small example. AC-0.2 changed to match | Laras: "im going to use another prepared docs"; tests tied to the sample would fail when it changes |
 | 2026-11-21 | The test plan and the acceptance criteria name no sample: browser tests take their expected answers from the sample's file (today docs/EXAMPLE-PROJECT.md); any sample needs a field with another name in an unlinked doc, a gap, and a demo change that touches the unlinked function | Laras: "yes please" to Claude's check of what was still tied to the clinic sample |
 | 2026-11-22 | Shapes for any project (§3, S1–S6): several functions per doc, a function known by its page and its name, any doc layout, several fields per change (each What Changed row names its field), all letters kept; how many tickets a function has is §6 Q17. New AC-3.11, AC-3.12, AC-5.8, AC-5.9; AC-3.10 checks only the key points in the sample's file. The 19 Nov idea and logic files are marked as history (the plan wins) | Laras: "Yes, make them", after Claude found the docs still shaped by the sample (one function per doc, one ticket per function, one field per change). No built page changes; the two spots that may look different (S5, Q17) are drawn first |
+| 2026-12-02 | Back to P4 for rule 27 (workflow V17): every value on every screen is a `{placeholder}`, real site values included; prototype 3.87.0 (commit 674b041). G4 passed again | Laras: "i think everything is already ok" |
+| 2026-12-02 | P5 check against 3.87.0: each unit puts back the real values for the placeholders it owns (§4 rule 8); new calendar from Thu 3 Dec, golden path by Sun 13 Dec; U10, U11 and U12 cut to Won't | U1 was due 23 Nov, and no days were left for them. Laras: "Yes, apply all" |
+| 2026-12-02 | G5 passed again: the build plan and the test plan match the prototype 3.87.0; P6 goes on with U1 | Laras: "i have approve all of them" |
 
 ## 6. Open questions
 
@@ -417,7 +433,7 @@ Should: US-50 → U8, US-52 → U10. Could: US-53 → U11, US-54 → U12. Remove
 | --- | --- | --- | --- |
 | 1 | The tagline and the differentiator line (§1 Q1) | Laras says the feeling first | before the submission (P7b) |
 | 2 | Does the edit event arrive for a big page? (§1 Q2) | Test it once; the version check in Docs in This Space catches a missed edit anyway | U1 (AC-1.7) |
-| 3 | The cheaper model or the stronger one? (§1 Q3) | Both read the 5 sample docs once; pick on quality first, then cost | U3 (AC-3.9) |
+| 3 | The cheaper model or the stronger one? (§1 Q3) | Both read the sample docs once; pick on quality first, then cost | U3 (AC-3.9) |
 | 4 | ~~The cap on each judge's site (§1 Q4)~~ | **Decided 21 Nov: $3 a month** on each judge's site (Laras: "let's make some room for judge"), $15 a month on the build site. It shows in the app page's top line, "AI used on this site this month: $x of $3.00" | U3 (AC-3.6) |
 | 5 | The exact words on every new part of a screen (§1 Q5) | Shown to Laras before each deploy | every unit |
 | 6 | The budget runs out in the middle of a change (§1 Q7) | The same as an edit made while the budget is used up: "AI Budget Used Up", the edit is kept and checked later, and nothing half-made is shown | U5 (AC-5.4) |
@@ -428,7 +444,7 @@ Should: US-50 → U8, US-52 → U10. Could: US-53 → U11, US-54 → U12. Remove
 | 11 | Who Is Informed with many people | Drawn in Figma first | U6 (AC-6.2) |
 | 12 | Where "waiting for the client" shows on a ticket (G2 question 4) | One line in the comment the BA posts, so nothing reaches Jira without the BA's click | U9 |
 | 13 | How to reset for tests and the demo video once Prototype Controls are gone | Keep "Reset Everything" only in the development environment; judges never see it | U7 |
-| 14 | Test the install link on a second site early, right after U7, instead of in P7 | Yes, once: it checks that Forge LLM and an install on both Confluence and Jira work for a judge, 12 days before P7 | U7 |
-| 15 | Edits to the old-thing pages joining the same draft (logic §7, step 4) | Not now | U10 |
+| 14 | Test the install link on a second site early, right after U7, instead of in P7 | Yes, once, on Tue 15 Dec, the day before P7a: it checks that Forge LLM and an install on both Confluence and Jira work for a judge | U7 |
+| 15 | Edits to the old-thing pages joining the same draft (logic §7, step 4) | Not now | U10 (cut 2 Dec) |
 | 16 | Rovo chat is for the whole site: how does the agent know which space (project) a question is about? | It answers from the space whose docs match the question, names that space, and asks when two spaces match | U8 |
 | 17 | How many Jira tickets a function has (Shapes S6). Today: one per function, and its key is the function's ID (Function List, See the Change). A function with none already shows "Linked ticket: —" and "No Jira Ticket", but See the Change can't tell anyone for it | A function keeps every ticket its page links for it, and Post tells all of them. The Function List, Traceability, "Linked ticket" and See the Change show them all. Drawn for Laras first | U3 (the data), U6 (posting) |

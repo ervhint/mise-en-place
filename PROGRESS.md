@@ -1,28 +1,31 @@
 # PROGRESS
 Hackathon: Codegeist 2026 · App: Mise en Place · Deadline: 2026-12-23 03:00 WIB (aim 2026-12-21) · Track: web2 (Atlassian Forge)
-Phase: **P5 check** (plan still matches the prototype after rule 27?) · Last gate passed: **G4 again (2026-12-02, Laras: "i think everything is already ok")**; G5 was 2026-11-21 · U0 stays committed · Prototype 3.87.0 (2 Dec, not committed): every value on every screen is a `{placeholder}`, real site values included; mock data uses numbered placeholders (`{functionName1}`…); `src/comment.ts` stays real (the preview passes placeholders in). Storage reset; 5 sample docs ready, the space home page in Not Requirement Specs, Book appointment has a pretend edit · Waiting for user: no · Next: P5 check in a new chat (Fable 5.2 · medium), then G5 again, then U1
+Phase: **P6 Build, next U1** (P5 check done 2 Dec: docs/PLAN.md and docs/TESTS.md updated for the prototype 3.87.0 and the new calendar; U10, U11, U12 cut) · Last gate passed: **G5 again (2026-12-02, Laras: "i have approve all of them")**; G4 again 2026-12-02 · U0 stays committed · Prototype 3.87.0 (2 Dec, commit 674b041, pushed): every value on every screen is a `{placeholder}`, real site values included; mock data uses numbered placeholders (`{functionName1}`…); `src/comment.ts` stays real (the preview passes placeholders in). Storage reset; 5 sample docs ready, the space home page in Not Requirement Specs, Book appointment has a pretend edit · Waiting for user: no · Next: U1 Notice real edits in a new chat (Sonnet 5.5 · medium), Thu 3 Dec
 Golden path: docs/PLAN.md §1 (clinic example, agreed 2026-11-19) · Example project: docs/EXAMPLE-PROJECT.md · App: Forge development on the developer site (no localhost)
-Accounts: developer site one-atlas-omwr (expires 2027-02-12) · Developer Space `mise-en-place` (payment method added 21 Nov) · Forge app ID 69aa4cf1-a004-42d8-a189-364a12496433, development version 3.84.0 (21 Nov) · GitHub `ervhint/mise-en-place` (private, main pushed 21 Nov: e8d3b3b) · Devpost: joined · YouTube: Laras's own channel, later
+Accounts: developer site one-atlas-omwr (expires 2027-02-12) · Developer Space `mise-en-place` (payment method added 21 Nov) · Forge app ID 69aa4cf1-a004-42d8-a189-364a12496433, development version 3.87.0 (2 Dec) · GitHub `ervhint/mise-en-place` (private, main pushed 2 Dec: 674b041) · Devpost: joined · YouTube: Laras's own channel, later
 
 | Build phase | Unit | Status | Tests | Notes |
 | --- | --- | --- | --- | --- |
 | A Setup | U0 Test setup and architecture | committed | T-0.1 ✅ T-0.2 ✅ T-0.3 ✅ T-0.4 ✅ | commit a159f62 (22 Nov), GitHub Actions ✅ · deployed 3.85.0 (no screen changed) |
-| B Real pages and tickets | U1 Notice real edits | todo | — | first real unit, no AI · 23 Nov |
-| B Real pages and tickets | U2 Load Sample Data | todo | — | the app is on the site's Jira (installed 21 Nov) · 24 Nov |
-| C Learn with the AI | U3 Learn a doc with the AI | todo | — | payment method added 21 Nov · 25–26 Nov |
-| C Learn with the AI | U4 The AI's questions at Learn | todo | — | Must (US-51) · 27 Nov |
-| D Find, Review, Tell | U5 Check the change with the AI | todo | — | the wow · 28–29 Nov |
-| D Find, Review, Tell | U6 Post to Jira, and the matrix follows | todo | — | 30 Nov – 1 Dec |
-| D Find, Review, Tell | U9 Questions follow the changes | todo | — | Must (US-51) · 2 Dec |
-| E Ready for a judge | U7 Nothing pretend | todo | — | checkpoint: golden path end to end · 3–4 Dec |
-| F After the core (Should) | U8 Ask It First (Rovo agent) | todo | — | Best Agents bonus · 6–7 Dec |
-| F After the core (Should) | U10 The Old Thing | todo | — | 8–9 Dec |
-| G Only if time (Could) | U11 Apply · U12 Fix a cell | todo | — | by 15 Dec; stop starting units on 10 Dec |
+| B Real pages and tickets | U1 Notice real edits | todo | — | first real unit, no AI · Thu 3 Dec |
+| B Real pages and tickets | U2 Load Sample Data | todo | — | the app is on the site's Jira (installed 21 Nov) · Fri 4 Dec |
+| C Learn with the AI | U3 Learn a doc with the AI | todo | — | payment method added 21 Nov · Sat 5 – Sun 6 Dec |
+| C Learn with the AI | U4 The AI's questions at Learn | todo | — | Must (US-51) · Mon 7 Dec |
+| D Find, Review, Tell | U5 Check the change with the AI | todo | — | the wow · Tue 8 – Wed 9 Dec |
+| D Find, Review, Tell | U6 Post to Jira, and the matrix follows | todo | — | Thu 10 – Fri 11 Dec |
+| D Find, Review, Tell | U9 Questions follow the changes | todo | — | Must (US-51) · Sat 12 Dec |
+| E Ready for a judge | U7 Nothing pretend | todo | — | checkpoint: golden path end to end · Sun 13 Dec |
+| F After the core (Should) | U8 Ask It First (Rovo agent) | todo | — | Best Agents bonus · Mon 14 Dec, only if U7 is accepted |
+| — | Install link on a 2nd site (PLAN §6 Q14) + the big sample set | todo | — | Tue 15 Dec |
+| F After the core (Should) | U10 The Old Thing | cut | — | cut 2 Dec: Won't (no days left) |
+| G Only if time (Could) | U11 Apply · U12 Fix a cell | cut | — | cut 2 Dec: Won't |
+
+Then P7a Wed 16 – Fri 18 Dec (G6) · P7b Sat 19 – Sun 20 Dec (G7) · submit Mon 21 Dec. From Sat 12 Dec no Should starts until U7 is accepted (PLAN §4, Timebox).
 
 Decisions: docs/PLAN.md §5 · Design: docs/DESIGN.md · Laras's key words: internal/IDEA-GLIMPSES.md 56–62
 Blockers: none
 Stuck notes: none
-**Committed:** e8d3b3b on `main` (prototype 3.84.0) and 11af3f0 (P5: build plan and test plan), both pushed 21 Nov. A commit needs Laras's approval (rule 15: show the files, message and branch; gitleaks hook; no Claude attribution, rule 20).
+**Committed (all on `main`, pushed):** e8d3b3b (prototype 3.84.0) and 11af3f0 (P5: build plan and test plan), 21 Nov; a159f62 (U0), 22 Nov; 674b041 (prototype 3.87.0, rule 27), 2 Dec. **Not committed:** AGENTS.md, PROGRESS.md, docs/PLAN.md, docs/TESTS.md (V18 pointer and the P5 check of 2 Dec). A commit needs Laras's approval (rule 15: show the files, message and branch; gitleaks hook; no Claude attribution, rule 20).
 
 ## Where we are (chat 02, 19 Nov 2026)
 - **P1, G1** passed (chat 01-brief). **P2, G2** passed: 30 stories, 7 screens, Mermaid page flow (docs/DESIGN.md §1–§4).
@@ -126,8 +129,10 @@ Stuck notes: none
 - Laras should close the stuck Reddit tab in Chrome (the extension can't close it).
 
 ## Next action
+**P5 check, 2 Dec (workflow V18, Opus 5.5 · xhigh). G5 passed again (Laras: "i have approve all of them").** Laras: "Yes, apply all". Done in docs/PLAN.md: §4 rule 8 + a table of which unit makes which `{placeholder}` real (U1 `{pageTitle}` and the versions … U6 the people, posting and the comment preview; U7 checks none is left, AC-7.3); U3 must replace `current()` (since 3.87 it counts a doc as learned only if its function name starts with `{`); the "Replaces" lines of U1–U6 use today's names; new calendar (U1 Thu 3 Dec … U7 Sun 13 Dec = golden path end to end, U8 Mon 14 Dec, install link + big sample set Tue 15 Dec, P7a 16–18, P7b 19–20, submit 21 Dec); U10, U11, U12 cut to Won't; small fixes (§1 golden path checked against 3.87.0, Shapes S3/S4, the `/to-tickets` note, §6 Q3 and Q14, two decisions-log rows). docs/TESTS.md: header, a rule 27 line in "How the tests run", T-7.3 checks for placeholders, T-10.x–T-12.x marked cut. `npm test` 9/9 and the type check pass. DESIGN.md: US-52, US-53, US-54 marked cut. Next: U1 Notice real edits in a new chat, on Sonnet 5.5 · medium.
+
 **G5 passed 21 Nov (Laras). P6 started: U0 Test setup and architecture** (chat 10, 21 Nov).
-- **U0 committed and pushed 22 Nov: a159f62 on `main`, GitHub Actions green (33 s).** Not committed since: this line and T-0.3's result in docs/TESTS.md (they go with U1's commit). Vitest 5 (`npm test`, 9 tests on made-up examples: the matrix, gaps and dictionary, the Jira comment's parts in order, one resolver call with Forge mocked). GitHub Actions `.github/workflows/test.yml` (one job on `main`: `npm ci`, type check, `npm test`). `forge lint` isn't in CI: the Forge CLI needs a login for it. Architecture written in AGENTS.md. Type check, tests and `forge lint` pass; deployed 3.85.0.
+- **U0 committed and pushed 22 Nov: a159f62 on `main`, GitHub Actions green (33 s).** This line and T-0.3's result in docs/TESTS.md went into 674b041 (2 Dec). Vitest 5 (`npm test`, 9 tests on made-up examples: the matrix, gaps and dictionary, the Jira comment's parts in order, one resolver call with Forge mocked). GitHub Actions `.github/workflows/test.yml` (one job on `main`: `npm ci`, type check, `npm test`). `forge lint` isn't in CI: the Forge CLI needs a login for it. Architecture written in AGENTS.md. Type check, tests and `forge lint` pass; deployed 3.85.0.
 - **Laras, 21 Nov:** tests must never use the prepared sample docs ("im going to use another prepared docs"). The first version compared the clinic sample with docs/EXAMPLE-PROJECT.md §4; all tests now make up their own small examples. AC-0.2 changed (PLAN §5).
 - **Laras, 21 Nov ("yes please"):** the whole test plan and every acceptance criterion are untied from the clinic sample. Browser tests take their expected answers from the sample's file (today docs/EXAMPLE-PROJECT.md, note at its top). Load Sample Data gets the sample's page list as input (AC-2.6), so its unit tests use a made-up list. U3 removes buildMatrix's order by the sample titles; the new order is Laras's call then. Any new sample needs: a field called by another name in an unlinked doc, a gap, and a demo change that touches that function.
 - **Laras, 22 Nov ("Yes, make them"):** the docs were still shaped by the sample (one function per doc, one ticket per function, one field per change). Now: PLAN §3 "Shapes for any project" (S1–S6) and §4 rule 7; new AC-3.11, AC-3.12, AC-5.8, AC-5.9 with tests; PLAN §6 Q17 (how many tickets a function has: asked when U3 starts, drawn first). AC-3.10 and T-3.10 check only the key points in the sample's file. DESIGN.md: US-04 "its functions", "Posted on X of N", the Rovo question as an example. The 19 Nov idea and logic files are marked as history, and AGENTS.md says the plan wins (also a Shapes rule there). No built page changed; only a comment in `src/types.ts`.

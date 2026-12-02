@@ -1,6 +1,6 @@
 # TESTS: Mise en Place
 
-*P5b draft, 21 Nov 2026, from the acceptance criteria in docs/PLAN.md §4. Results are filled in during P6 (each unit) and P7a.*
+*P5b draft, 21 Nov 2026, from the acceptance criteria in docs/PLAN.md §4. Results are filled in during P6 (each unit) and P7a. Checked 2 Dec 2026 against the prototype 3.87.0 (rule 27) and the new calendar; U10, U11 and U12 are cut, so their tests stay only as history.*
 
 ## How the tests run
 
@@ -9,8 +9,9 @@
 - **golden:** a step of the golden path (PLAN §1). T-7.2 runs the whole path in one go.
 - **review:** read the code, the words or the log. Nothing runs.
 - **CI:** GitHub Actions.
-- **Results:** ✅ pass · ❌ fail · ⏭ not run yet. **Evidence:** a screenshot path in `internal/`, or one log line.
+- **Results:** ✅ pass · ❌ fail · ⏭ not run yet · — cut (its unit was cut). **Evidence:** a screenshot path in `internal/`, or one log line.
 - **No test names the sample** (Laras, 21 Nov: the prepared docs will change). Unit tests make up their own small examples. Browser tests run on whatever sample is in use, and their expected answers (the key points: the gaps, the field with another name, the demo change and what it finds) are written once, in the sample's file (today docs/EXAMPLE-PROJECT.md). Swapping the sample changes that file, never this plan.
+- **Rule 27 placeholders:** where the prototype shows a `{placeholder}`, the unit that replaces it (PLAN §4 rule 8) tests the real value. `test/resolvers.test.ts` expects `{pageTitle}` today; U1 changes that.
 - **Any sample needs, for the golden path:** (1) one field called by another name in a doc nobody linked to it; (2) at least one gap in the CRUD Check; (3) one demo change that touches that unlinked function.
 - **Test data:** the sample in use, on the developer site. Load Sample Data is tested in a new test space and Jira project, made only with Laras's OK.
 
@@ -74,7 +75,7 @@
 | T-6.10 | AC-6.9, US-10 | unit | remove one function, add one Maybe Affected, post | exactly the tickets left get a comment; "Also affected" matches | ⏭ | |
 | T-7.1 | AC-7.1, US-31, N-1 | e2e golden | Reset Everything (development only); open Mise en Place | Get Started opens; the ticks come from real data; one button per step | ⏭ | |
 | T-7.2 | AC-7.2 | e2e golden | the whole golden path, steps 1–9 | everything works; every text comes from the docs (AI), the app, Confluence or Jira, or an approved label (internal/TEXT-SOURCES.md) | ⏭ | |
-| T-7.3 | AC-7.3 | review + e2e | the menu, and the code | no Prototype Controls; Reset Everything only in the development environment | ⏭ | |
+| T-7.3 | AC-7.3 | review + e2e | the menu, and the code | no Prototype Controls; Reset Everything only in the development environment; a search of `src/` finds no `{placeholder}` on a screen | ⏭ | |
 | T-7.4 | AC-7.4, N-8 | unit | 100 learned docs (mock storage) | the app page answers in under 5 s, reading in batches | ⏭ | |
 | T-8.1 | AC-8.1, US-50 | e2e | Rovo chat: ask whether the sample's demo change touches one function | an answer from the matrix and the change log, with links | ⏭ | |
 | T-8.2 | AC-8.2 | e2e | ask something the matrix doesn't know | "I don't know", and who marked the doc ready | ⏭ | |
@@ -82,12 +83,12 @@
 | T-8.4 | AC-8.4 | review | the core's code | nothing in the core calls Rovo | ⏭ | |
 | T-9.1 | AC-9.1, US-51 | e2e | a change that answers an open question; decide it | shown as answered by the change; new questions in New | ⏭ | |
 | T-9.2 | AC-9.2, US-51 | e2e | a question in Waiting for the Client; post a change on its ticket | "waiting for the client" shows the way Laras picked | ⏭ | |
-| T-10.1 | AC-10.1, US-52 | e2e | the golden path's change | the places in other ready docs that still say the old thing, with links and fixes | ⏭ | |
-| T-10.2 | AC-10.2 | review | the extra cost | written in PLAN §5 | ⏭ | |
-| T-11.1 | AC-11.1, US-53 | e2e | Apply on a one-sentence fix | a new page version with the fix | ⏭ | |
-| T-11.2 | AC-11.1 | unit | the edit event for the app's own edit | not counted as a new change | ⏭ | |
-| T-12.1 | AC-12.1, US-54 | e2e | fix a cell on the CRUD Matrix | saved with who and when; nobody told | ⏭ | |
-| T-12.2 | AC-12.1 | unit | read the doc again after a fix | the fix is kept | ⏭ | |
+| T-10.1 | AC-10.1, US-52 | e2e | the golden path's change | the places in other ready docs that still say the old thing, with links and fixes | — | cut 2 Dec (PLAN §4) |
+| T-10.2 | AC-10.2 | review | the extra cost | written in PLAN §5 | — | cut 2 Dec (PLAN §4) |
+| T-11.1 | AC-11.1, US-53 | e2e | Apply on a one-sentence fix | a new page version with the fix | — | cut 2 Dec (PLAN §4) |
+| T-11.2 | AC-11.1 | unit | the edit event for the app's own edit | not counted as a new change | — | cut 2 Dec (PLAN §4) |
+| T-12.1 | AC-12.1, US-54 | e2e | fix a cell on the CRUD Matrix | saved with who and when; nobody told | — | cut 2 Dec (PLAN §4) |
+| T-12.2 | AC-12.1 | unit | read the doc again after a fix | the fix is kept | — | cut 2 Dec (PLAN §4) |
 
 ## P7 checks
 

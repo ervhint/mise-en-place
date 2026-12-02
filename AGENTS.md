@@ -5,7 +5,7 @@ Deadline: Wed 23 Dec 2026, 03:00 WIB (Tue 22 Dec, 12:00 PST). Aim to submit Mon 
 
 ## Read first
 
-- Workflow: `HACKATHON-WORKFLOW-V17.md` (gitignored; V17 since 2 Dec). Its localhost, Vercel and Supabase steps don't apply: brief §10 wins.
+- Workflow: `HACKATHON-WORKFLOW-V18.md` (gitignored; V18 since 2 Dec). Its localhost, Vercel and Supabase steps don't apply: brief §10 wins.
 - Brief: `internal/codegeist-2026.md`. Where the two disagree on stack, deploy or testing, **brief §10 wins**.
 - The idea: `internal/codegeist-2026-final-idea.md`, and the logic of every step: `internal/codegeist-2026-logic.md`. Both are from 19 Nov, before the plan: where they disagree with docs/PLAN.md, the plan wins.
 - Progress: `PROGRESS.md`. Plan, units and decisions log: `docs/PLAN.md`. Test plan: `docs/TESTS.md`.
@@ -62,7 +62,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 - `src/resolvers/index.ts`: every call a screen makes with `invoke()`. The screens never call Confluence, Jira or the AI themselves.
 - `src/store.ts`: the only file that reads or writes Forge storage (keys below).
 - `src/types.ts`: the shapes the resolvers and screens share. `src/comment.ts`: the Jira comment (`buildComment`).
-- `src/mock.ts`: prototype data. Each unit deletes the part it replaces; it is gone after U7. `buildMatrix` is real logic that lives there for now: U3 moves it to `src/matrix.ts` and drops its sort by the sample titles (any company's docs, not the clinic's order); it also keys functions by their page and name, not by name alone (PLAN §3, Shapes S2).
+- `src/mock.ts`: prototype data. Each unit deletes the part it replaces; it is gone after U7. `buildMatrix` is real logic that lives there for now: U3 moves it to `src/matrix.ts` and drops its sort by the mock's function list (`lifeCycle`; any company's docs, not the sample's order); it also keys functions by their page and name, not by name alone (PLAN §3, Shapes S2).
 - Planned: `src/ai.ts` (U3): the one function every AI call goes through. It checks this month's spend against the cap, calls Forge LLM, and adds the real cost. `src/events.ts` (U1): the page-updated trigger. `src/worker.ts` (U3): the queue consumer that does the AI work.
 - `src/frontend/*.tsx`: UI Kit screens (Shared components below).
 
