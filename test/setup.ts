@@ -10,8 +10,25 @@ vi.mock('@forge/kvs', () => {
     set: async (key: string, value: unknown) => void data.set(key, structuredClone(value)),
     delete: async (key: string) => void data.delete(key),
     clear: () => data.clear(),
+    // Just what the app uses: keys that begin with a prefix, in pages (limit, cursor).
+    query: () => {
+      let prefix = '';
+      let size = 1e9;
+      let from = 0;
+      const q = {
+        where: (_p: string, c: { value: string }) => ((prefix = c.value), q),
+        limit: (n: number) => ((size = n), q),
+        cursor: (c: string) => ((from = Number(c)), q),
+        getMany: async () => {
+          const all = [...data].filter(([k]) => k.startsWith(prefix)).map(([key, value]) => ({ key, value: structuredClone(value) }));
+          const end = from + size;
+          return { results: all.slice(from, end), nextCursor: end < all.length ? String(end) : undefined };
+        },
+      };
+      return q;
+    },
   };
-  return { kvs, default: kvs };
+  return { kvs, default: kvs, WhereConditions: { beginsWith: (value: string) => ({ value }) } };
 });
 
 // Calls to Confluence and Jira: each test says what they answer with mockResolvedValue.

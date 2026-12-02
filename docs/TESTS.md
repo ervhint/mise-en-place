@@ -23,14 +23,14 @@
 | T-0.2 | AC-0.2 | unit | `buildMatrix` and `buildComment` on small made-up examples (not the sample docs) | letters in C R U D order, the gaps, the dictionary; the comment's parts come in order | ✅ | 21 Nov: `test/matrix.test.ts`, `test/comment.test.ts` |
 | T-0.3 | AC-0.3 | CI | push to `main` | one job: `npm ci`, type check, `npm test` (+ `forge lint`); green | ✅ | 22 Nov: run 44928039315 on a159f62, green in 33 s (`npm ci`, type check, `npm test`); `forge lint` left out (needs a login, AGENTS.md Commands) |
 | T-0.4 | AC-0.4 | review | read AGENTS.md as a new chat would | the test command and the architecture are there | ✅ | 21 Nov: AGENTS.md Commands and Architecture |
-| T-1.1 | AC-1.1, US-01, US-08 | e2e golden | mark a sample doc ready; edit it in Confluence; Update; reload; open Docs in This Space | "Change to Review" under the title and in the list within a minute; See the Change's top line has the real versions, editor and time | ⏭ | |
-| T-1.2 | AC-1.2, US-16 | e2e | edit the same page again before deciding | still one draft: "version <ready> → <newest>" | ⏭ | |
-| T-1.3 | AC-1.3, US-18 | unit | send the edit event for a Writing page and for a Not Requirement Specs page | nothing stored; status unchanged | ⏭ | |
-| T-1.4 | AC-1.4, N-5 | unit + e2e | a ready page with a newer version and no event (mock); then a real big page | Docs in This Space finds the newer version; "Change to Review" | ⏭ | |
-| T-1.5 | AC-1.5, US-17, N-8 | unit | mock 3 pages of results (250 + 250 + 10) | all 510 pages are listed | ⏭ | |
-| T-1.6 | AC-1.6 | e2e | See the Change → Show the Change on the Page | Confluence's compare view of the two real versions opens | ⏭ | |
+| T-1.1 | AC-1.1, US-01, US-08 | e2e golden | mark a sample doc ready; edit it in Confluence; Update; reload; open Docs in This Space | "Change to Review" under the title and in the list within a minute; See the Change's top line has the real versions, editor and time | ✅ | 3 Dec, 4.0.0: event arrived; status under the title and See the Change (real editor, time) |
+| T-1.2 | AC-1.2, US-16 | e2e | edit the same page again before deciding | still one draft: "version <ready> → <newest>" | ✅ | 3 Dec: "version 2 → 4", one draft |
+| T-1.3 | AC-1.3, US-18 | unit | send the edit event for a Writing page and for a Not Requirement Specs page | nothing stored; status unchanged | ✅ | 3 Dec: unit |
+| T-1.4 | AC-1.4, N-5 | unit + e2e | a ready page with a newer version and no event (mock); then a real big page | Docs in This Space finds the newer version; "Change to Review" | ✅ | 3 Dec: unit only; real big page not tried (T-1.7) |
+| T-1.5 | AC-1.5, US-17, N-8 | unit | mock 3 pages of results (250 + 250 + 10) | all 510 pages are listed | ✅ | 3 Dec: unit (250+250+10) |
+| T-1.6 | AC-1.6 | e2e | See the Change → Show the Change on the Page | Confluence's compare view of the two real versions opens | ✅ | 3 Dec: compare view opens on versions 2 and 4 |
 | T-1.7 | AC-1.7, PLAN §6 Q2 | e2e | with Laras's OK: a ready test page over 200 kB; edit it | whether the event arrived is written in PLAN §5; T-1.4 catches it if not | ⏭ | |
-| T-1.8 | AC-1.8, US-25 | unit + e2e | learned docs in two spaces; open Mise en Place in one | Docs in This Space and every learned view show only that space's docs | ⏭ | |
+| T-1.8 | AC-1.8, US-25 | unit + e2e | learned docs in two spaces; open Mise en Place in one | Docs in This Space and every learned view show only that space's docs | ✅ | 3 Dec: unit only; a second space not tried |
 | T-2.1 | AC-2.1, US-30 | e2e golden | test space and project (Laras's OK): Get Started → pick the project → Load Sample Data | the sample pages and one ticket each, linked both ways, nothing learned; step 1 ticked | ⏭ | |
 | T-2.2 | AC-2.2, US-32 | unit + e2e | unit: a made-up list of 3 pages given to Load Sample Data; run twice, then with one page missing. e2e: click Load Sample Data again; then delete one sample page and click again | nothing duplicated; only the missing page (and its ticket, if missing) is made | ⏭ | |
 | T-2.3 | AC-2.3 | e2e | open the Jira project list | the site's real projects the person can create tickets in | ⏭ | |

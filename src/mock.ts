@@ -73,9 +73,9 @@ const affected: Affected[] = [hit('register', 'C', true), hit('edit', 'U', true)
 // The AI's guess from the whole project: functions that don't use the changed data but may still be touched.
 const maybe: Affected[] = [{ ...hit('book', 'R', false), data: T1, uses: '{howItRelates}' }];
 
-export function draftFor(): Draft {
+export function draftFor(page: Draft['page']): Draft {
   return {
-    page: { title: '{pageTitle}', fromVersion: 1, toVersion: 2, editedBy: '{editorName}', editedAt: '{editedAt}' },
+    page,
     reviewer: BA,
     people: [
       { name: '{assigneeName1}', role: 'Assignee' as const, tickets: [ticketOf.register, ticketOf.edit] },

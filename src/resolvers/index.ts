@@ -1,34 +1,20 @@
 // The backend the screens call with invoke(). P4: real page titles and storage, mock AI and mock posting.
 import Resolver from '@forge/resolver';
-import api, { route } from '@forge/api';
-import { BA, buildMatrix, docForTitle, draftFor, gapQuestionsFor, learnedFor, questionsFor, ticketPeople } from '../mock';
+import api, { assumeTrustedRoute, route } from '@forge/api';
+import { getPageInfo } from '../confluence';
+import { noticeEdit } from '../events';
+import { BA, buildMatrix, docForTitle, gapQuestionsFor, learnedFor, questionsFor, ticketPeople } from '../mock';
 import * as store from '../store';
 import { notReqText, notReqTip, stateText, stateTip } from '../types';
 import type { Draft, Flags, FnRow, Learned, PageState, PageView, SpaceView } from '../types';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const CAP = 15;
-// Rule 27: the screens show a page's title as this placeholder; the real title stays in storage.
-const PAGE = '{pageTitle}';
 
 type Ctx = { extension?: { content?: { id?: string | number } } };
 const contentId = (context: Ctx) => String(context.extension?.content?.id ?? '');
 // The page a window works on: the one it names (from the app page), else the page it's on.
 const pageOf = (payload: unknown, context: Ctx) => (payload as { pageId?: string } | undefined)?.pageId || contentId(context);
-
-async function getPageInfo(pageId: string): Promise<{ title: string; version?: number } | null> {
-  try {
-    const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${pageId}`);
-    if (res.ok) {
-      const p = (await res.json()) as { title: string; version?: { number?: number } };
-      return { title: p.title, version: p.version?.number };
-    }
-  } catch {
-    // fall through
-  }
-  return null;
-}
-const pageTitle = async (pageId: string) => (await getPageInfo(pageId))?.title ?? 'This page';
 
 // Records saved before the placeholders (2 Dec) hold made-up values: treat them as not learned yet.
 const current = (l?: Learned) => !!l && l.fn.startsWith('{');
@@ -42,9 +28,10 @@ async function ensurePage(pageId: string) {
     return fresh;
   }
   if (found) return found;
-  const title = await pageTitle(pageId);
+  const info = await getPageInfo(pageId);
+  const title = info?.title ?? 'This page';
   const taken = (await store.allPages()).map((p) => p.doc);
-  const rec: store.PageRecord = { pageId, title, doc: docForTitle(title, taken), state: 'writing' };
+  const rec: store.PageRecord = { pageId, spaceId: info?.spaceId, title, doc: docForTitle(title, taken), state: 'writing' };
   await store.putPage(rec);
   return rec;
 }
@@ -60,8 +47,7 @@ const resolver = new Resolver();
 
 resolver.define('getPageView', async ({ payload, context }): Promise<PageView> => {
   const rec = await ensurePage(pageOf(payload, context));
-  const draft = rec.draft && { ...rec.draft, page: { ...rec.draft.page, title: PAGE } };
-  return { ...rec, title: PAGE, readyBy: rec.readyBy ?? BA, draft, learned: rec.learned, flags: await store.getFlags() };
+  return { ...rec, readyBy: rec.readyBy ?? BA, flags: await store.getFlags() };
 });
 
 resolver.define('readPage', async ({ payload, context }) => {
@@ -78,7 +64,7 @@ resolver.define('readPage', async ({ payload, context }) => {
 resolver.define('saveLearned', async ({ payload, context }) => {
   const rec = await ensurePage(pageOf(payload, context));
   // The page's real version in Confluence at the moment it is marked ready.
-  const readyVersion = (await getPageInfo(rec.pageId))?.version;
+  const readyVersion = (await getPageInfo(rec.pageId))?.version?.number;
   await store.putPage({ ...rec, state: 'ready', learned: (payload as { learned: Learned }).learned, readyVersion, readyBy: BA, readyAt: new Date().toISOString() });
   return { ok: true };
 });
@@ -137,31 +123,51 @@ resolver.define('retryCheck', async ({ payload, context }) => {
   const flags = await store.getFlags();
   await wait(1500);
   if (flags.budgetUsed || flags.aiFails) return { ok: false };
-  await store.putPage({ ...rec, state: 'review', draft: rec.draft ?? draftFor() });
+  if (!rec.draft) return { ok: false };
+  await store.putPage({ ...rec, state: 'review' });
   return { ok: true };
 });
 
 // ---- The app page ----
 
-// Docs in This Space: every current page in the space, with the app's state for it.
+const spaceOf = (context: { extension?: unknown }) => String((context.extension as { space?: { id?: string | number } }).space?.id ?? '');
+
+// Docs in This Space: every current page in the space (all of them: follows Confluence's `next` link), with the app's state for it.
+// A ready page whose newest version is past the ready one is an edit whose event never came (N-5): it is noticed here.
 resolver.define('listDocs', async ({ context }) => {
-  const spaceId = String((context.extension as { space?: { id?: string | number } }).space?.id ?? '');
-  // ponytail: one request of up to 250 pages; follow the `next` cursor when a space has more.
-  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?limit=250&status=current`);
-  if (!res.ok) throw new Error(`Couldn't list the pages: ${res.status}`);
-  const { results } = (await res.json()) as { results: { id: string; title: string }[] };
-  const states = new Map((await store.allPages()).map((p) => [p.pageId, p.state]));
+  const spaceId = spaceOf(context);
+  type P = { id: string; title: string; version?: { number: number; createdAt: string; authorId?: string } };
+  const pages: P[] = [];
+  let res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?limit=250&status=current`);
+  for (;;) {
+    if (!res.ok) throw new Error(`Couldn't list the pages: ${res.status}`);
+    const body = (await res.json()) as { results: P[]; _links?: { next?: string } };
+    pages.push(...body.results);
+    if (!body._links?.next) break;
+    res = await api.asUser().requestConfluence(assumeTrustedRoute(body._links.next));
+  }
+  const records = new Map((await store.allPages()).map((p) => [p.pageId, p]));
   const notReq = await store.getNotReq();
-  return results
+  const states = new Map<string, PageState>();
+  for (const p of pages) {
+    let rec = records.get(String(p.id));
+    if (!rec) continue;
+    if (!rec.spaceId) rec = { ...rec, spaceId }; // a record saved before U1: this list shows it is in this space
+    if (!notReq.includes(rec.pageId) && p.version) rec = await noticeEdit(rec, p.version);
+    if (rec !== records.get(rec.pageId)) await store.putPage(rec);
+    states.set(rec.pageId, rec.state);
+  }
+  return pages
     .sort((a, b) => a.title.localeCompare(b.title))
-    .map((p) => ({ pageId: String(p.id), title: PAGE, state: states.get(String(p.id)) ?? ('writing' as PageState), notReq: notReq.includes(String(p.id)) }));
+    .map((p) => ({ pageId: String(p.id), title: p.title, state: states.get(String(p.id)) ?? ('writing' as PageState), notReq: notReq.includes(String(p.id)) }));
 });
 
-resolver.define('getSpaceView', async (): Promise<SpaceView> => {
+resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
+  const spaceId = spaceOf(context);
   const flags = await store.getFlags();
   // Pages moved to "Not Requirement Specs" are left out of everything the app has learned.
   const notReq = await store.getNotReq();
-  const pages = (await store.allPages()).filter((p) => !notReq.includes(p.pageId));
+  const pages = (await store.allPages()).filter((p) => p.spaceId === spaceId && !notReq.includes(p.pageId)); // one space is one project (US-25)
   const isLearned = (p: store.PageRecord) => p.state !== 'writing' && current(p.learned);
   // Prototype: "Some docs are thin" makes the third function's doc look like a doc that names no fields and no purpose.
   const asLearned = (p: store.PageRecord): Learned => {
@@ -183,7 +189,7 @@ resolver.define('getSpaceView', async (): Promise<SpaceView> => {
     const ticket = l?.ticket ?? null;
     return {
       pageId: p.pageId,
-      title: PAGE,
+      title: p.title,
       fn: l?.fn ?? null,
       state: p.state,
       learned: !!l,
@@ -202,7 +208,7 @@ resolver.define('getSpaceView', async (): Promise<SpaceView> => {
     sampleLoaded: (await store.getSampleLoaded()) || pages.some(isLearned), // ponytail: P6 checks for the real sample pages
     functions,
     matrix,
-    changeLog: changeLog.map((c) => ({ ...c, title: PAGE })),
+    changeLog,
     questions: questions.map((q) => ({ ...q, ...answers[q.id], status: answers[q.id]?.status ?? 'New' })),
     budget: await budget(flags),
     flags,
@@ -244,16 +250,6 @@ resolver.define('answerQuestion', async ({ payload }) => {
 
 resolver.define('setFlags', async ({ payload }) => {
   await store.setFlags((payload as { flags: Flags }).flags);
-  return { ok: true };
-});
-
-resolver.define('pretendEdit', async ({ payload }) => {
-  const { pageId } = payload as { pageId: string };
-  const rec = await store.getPage(pageId);
-  if (!rec || rec.state === 'writing') return { ok: false };
-  const flags = await store.getFlags();
-  const state: PageState = flags.budgetUsed ? 'held' : flags.aiFails ? 'failed' : 'review';
-  await store.putPage({ ...rec, state, draft: draftFor() });
   return { ok: true };
 });
 

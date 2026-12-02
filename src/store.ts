@@ -1,9 +1,10 @@
 // Prototype state in Forge storage (KVS): which pages the app knows, their state, and the prototype switches.
-import { kvs } from '@forge/kvs';
+import { kvs, WhereConditions } from '@forge/kvs';
 import type { Answer, ChangeEntry, DocKey, Draft, Flags, Learned, PageState } from './types';
 
 export type PageRecord = {
   pageId: string;
+  spaceId?: string; // one space is one project (US-25); missing on records saved before U1
   title: string;
   doc: DocKey;
   state: PageState;
@@ -19,16 +20,19 @@ const noFlags: Flags = { budgetUsed: false, aiFails: false, nothingFound: false,
 export const getFlags = async (): Promise<Flags> => ({ ...noFlags, ...((await kvs.get<Flags>('flags')) ?? {}) });
 export const setFlags = (f: Flags) => kvs.set('flags', f);
 
-export const getPageIds = async (): Promise<string[]> => (await kvs.get<string[]>('pages')) ?? [];
 export const getPage = (pageId: string) => kvs.get<PageRecord>(`page:${pageId}`);
-export async function putPage(rec: PageRecord) {
-  const ids = await getPageIds();
-  if (!ids.includes(rec.pageId)) await kvs.set('pages', [...ids, rec.pageId]);
-  await kvs.set(`page:${rec.pageId}`, rec);
-}
+export const putPage = (rec: PageRecord) => kvs.set(`page:${rec.pageId}`, rec);
+// Every page record, read by key prefix so the list can grow with the project (N-9).
 export async function allPages(): Promise<PageRecord[]> {
-  const recs = await Promise.all((await getPageIds()).map(getPage));
-  return recs.filter((r): r is PageRecord => !!r);
+  const out: PageRecord[] = [];
+  let cursor: string | undefined;
+  do {
+    const q = kvs.query().where('key', WhereConditions.beginsWith('page:')).limit(100);
+    const { results, nextCursor } = await (cursor ? q.cursor(cursor) : q).getMany<PageRecord>();
+    out.push(...results.map((r) => r.value));
+    cursor = nextCursor;
+  } while (cursor);
+  return out;
 }
 
 export const getSampleLoaded = async () => (await kvs.get<boolean>('sampleLoaded')) ?? false;
@@ -44,8 +48,8 @@ export const getAnswers = async () => (await kvs.get<Record<string, Answer>>('an
 export const setAnswers = (a: Record<string, Answer>) => kvs.set('answers', a);
 
 export async function resetAll() {
-  for (const id of await getPageIds()) await kvs.delete(`page:${id}`);
-  await kvs.delete('pages');
+  for (const p of await allPages()) await kvs.delete(`page:${p.pageId}`);
+  await kvs.delete('pages'); // the old id list, before U1
   await kvs.delete('flags');
   await kvs.delete('sampleLoaded');
   await kvs.delete('changeLog');

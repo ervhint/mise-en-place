@@ -1,1 +1,2 @@
 export { handler, bylineProps } from './resolvers';
+export { trigger } from './events';

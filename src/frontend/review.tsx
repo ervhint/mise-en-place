@@ -207,7 +207,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
     <Stack space="space.400">
       <Stack space="space.100">
         <Heading size="medium">See the Change</Heading>
-        <Muted>{`${page.title}, version {fromVersion} → {toVersion}, edited by ${page.editedBy}, ${page.editedAt}. Nobody is told until you decide.`}</Muted>
+        <Muted>{`${page.title}, version ${page.fromVersion} → ${page.toVersion}, edited by ${page.editedBy}, ${new Date(page.editedAt).toLocaleString()}. Nobody is told until you decide.`}</Muted>
       </Stack>
 
       <Stack space="space.150">

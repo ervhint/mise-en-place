@@ -70,8 +70,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 
 | Key | Holds | Now / unit |
 | --- | --- | --- |
-| `page:<pageId>` | the page record: space, title, status, ready version, who and when, its functions (rows), its draft | now (no space yet: U1 adds it) |
-| `pages` | the list of page ids | now; U1 replaces it with a key-prefix query on `page:` (a list grows with the project, N-9) |
+| `page:<pageId>` | the page record: space, title, status, ready version, who and when, its functions (rows), its draft | now (U1: carries `spaceId`; the list of pages is a key-prefix query on `page:`, the old `pages` key is gone) |
 | `change:<time>:<pageId>` | one Change Log row | U6 (replaces `changeLog`) |
 | `question:<id>` · `answer:<questionId>` | one AI question · what the BA did with it | U4 (replace `answers`) |
 | `job:<pageId>` | one AI job: learn or change; waiting / done / failed; the result | U3, U5 |
@@ -81,16 +80,16 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 | `flags`, `sampleLoaded`, `changeLog`, `answers`, `answered` | prototype keys | go in U2, U4, U6, U7 |
 
 **Resolvers** (screen calls, `src/resolvers/index.ts`)
-- Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; prototype only: `setFlags`, `pretendEdit`, `resetPage`, `resetAll` (gone in U7; `resetAll` stays in development only).
+- Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; prototype only: `setFlags`, `resetPage`, `resetAll` (gone in U7; `resetAll` stays in development only).
 - Planned: `readPage` and the change check put a job on the queue and return at once; the screen calls `getJob` every few seconds until it is done (U3, U5; Forge's 25 s limit, N-2). Jira project list for Load Sample Data (U2).
 
-**Triggers** (U1): `trigger` module on `avi:confluence:updated:page`. It acts only on a page whose record is Ready (or already has a change to review); Writing and Not Requirement Specs pages are left alone. `listDocs` also compares each ready page's version, so an edit whose event never came is still found (N-5).
+**Triggers** (U1, built 3 Dec in `src/events.ts`; `noticeEdit` is shared with `listDocs`; `src/confluence.ts` asks Confluence for one page or one person): `trigger` module on `avi:confluence:updated:page`. It acts only on a page whose record is Ready (or already has a change to review); Writing and Not Requirement Specs pages are left alone. `listDocs` also compares each ready page's version, so an edit whose event never came is still found (N-5).
 
 **Queue** (U3): one Forge async-events queue for AI jobs, with a `consumer` module pointing at the worker function (`timeoutSeconds` up to 900; a job must end within 3 minutes, N-2).
 
 **AI** (U3): `@forge/llm` (`chat`), with the manifest's `llm` module (`model: [claude]`). Adding it is a major version: existing installs must approve it. Text only. Every call goes through `src/ai.ts`.
 
-**Scopes**: now `storage:app`, `read:page:confluence`. Planned: Confluence `write:page:confluence` (U2 sample pages), the Confluence user read scope for real names (U3); Jira `read:jira-work` (tickets, watchers, history), `write:jira-work` (U2 tickets, U6 comments), `read:jira-user` (U6 people). Each new scope needs `forge install --upgrade` on the developer site.
+**Scopes**: now `storage:app`, `read:page:confluence`, `read:user:confluence`, `read:confluence-content.summary` (U1; the last one is required by the page-updated event). Planned: Confluence `write:page:confluence` (U2 sample pages), the Confluence user read scope for real names (U3); Jira `read:jira-work` (tickets, watchers, history), `write:jira-work` (U2 tickets, U6 comments), `read:jira-user` (U6 people). Each new scope needs `forge install --upgrade` on the developer site.
 
 **Forge variables**: `AI_CAP_USD`, the AI cap per site per month: `15` in development, `3` in production (`forge variables set -e <env> AI_CAP_USD <n>`, set in U3). Not a secret. No other variables or secrets so far.
 

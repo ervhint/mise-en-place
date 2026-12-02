@@ -19,11 +19,18 @@ modules:
       viewportSize: large
       dynamicProperties:
         function: byline-props
+  trigger:
+    - key: page-updated
+      function: on-page-updated
+      events:
+        - avi:confluence:updated:page
   function:
     - key: resolver
       handler: index.handler
     - key: byline-props
       handler: index.bylineProps
+    - key: on-page-updated
+      handler: index.trigger
 resources:
   - key: space
     path: src/frontend/space.tsx
@@ -33,6 +40,8 @@ permissions:
   scopes:
     - storage:app
     - read:page:confluence
+    - read:user:confluence
+    - read:confluence-content.summary
 app:
   runtime:
     name: nodejs24.x

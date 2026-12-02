@@ -432,8 +432,8 @@ const App = () => {
   const reqDocs = (docs ?? []).filter((d) => !d.notReq);
   const counts = (st: PageState) => reqDocs.filter((d) => d.state === st).length;
   const statusOptions = [
-    { label: 'All ({docCount})', value: 'all' },
-    ...(Object.keys(stateText) as PageState[]).filter((st) => counts(st) > 0).map((st) => ({ label: `${stateText[st]} ({docCount})`, value: st })),
+    { label: `All (${reqDocs.length})`, value: 'all' },
+    ...(Object.keys(stateText) as PageState[]).filter((st) => counts(st) > 0).map((st) => ({ label: `${stateText[st]} (${counts(st)})`, value: st })),
   ];
   const findNeedle = find.trim().toLowerCase();
   const found = (d: Doc) => !findNeedle || d.title.toLowerCase().includes(findNeedle);
@@ -514,10 +514,10 @@ const App = () => {
             defaultPage={focusIndex >= 0 ? Math.floor(focusIndex / 20) + 1 : 1}
             highlightedRowIndex={focusIndex >= 0 ? [focusIndex % 20] : undefined}
           />
-          {shown.length === 0 && <Muted>{findNeedle ? 'No doc matches "{searchText}".' : 'No doc has this status.'}</Muted>}
+          {shown.length === 0 && <Muted>{findNeedle ? `No doc matches "${find.trim()}".` : 'No doc has this status.'}</Muted>}
           {notReqDocs.length > 0 && (
             <Stack space="space.100">
-              <Heading size="small">{'Not Requirement Specs ({docCount})'}</Heading>
+              <Heading size="small">{`Not Requirement Specs (${notReqDocs.length})`}</Heading>
               <DynamicTable
                 head={{ cells: [{ key: 'Doc', content: 'Doc' }, { key: 'Action', content: 'Action' }] }}
                 rows={notReqDocs.map((d) => ({
@@ -684,9 +684,6 @@ const App = () => {
         {view.functions.map((p) => (
           <Inline key={p.pageId} space="space.100" alignBlock="center" shouldWrap>
             <Text>{p.title}</Text>
-            <Button spacing="compact" isDisabled={busy || p.state === 'writing'} onClick={() => call('pretendEdit', { pageId: p.pageId }).then(loadDocs)}>
-              Pretend an Edit
-            </Button>
             <Button spacing="compact" appearance="subtle" isDisabled={busy} onClick={() => call('resetPage', { pageId: p.pageId }).then(loadDocs)}>
               Back to Writing
             </Button>
