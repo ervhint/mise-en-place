@@ -7,7 +7,7 @@ Accounts: developer site one-atlas-omwr (expires 2027-02-12) · Developer Space 
 | Build phase | Unit | Status | Tests | Notes |
 | --- | --- | --- | --- | --- |
 | A Setup | U0 Test setup and architecture | committed | T-0.1 ✅ T-0.2 ✅ T-0.3 ✅ T-0.4 ✅ | commit a159f62 (22 Nov), GitHub Actions ✅ · deployed 3.85.0 (no screen changed) |
-| B Real pages and tickets | U1 Notice real edits | built, deployed 4.0.0, checked on the site (3 Dec); not committed. Left: T-1.7 (big page, needs a test page) and T-1.8 on a second space | T-1.1 ✅ T-1.2 ✅ T-1.3 ✅ T-1.4 ✅(unit) T-1.5 ✅ T-1.6 ✅ T-1.8 ✅(unit) | first real unit, no AI · Thu 3 Dec |
+| B Real pages and tickets | U1 Notice real edits | built, deployed 4.0.0, committed 00cea1b, checked on the site (3 Dec); the missed-event fallback was also tried live | T-1.1 to T-1.8 ✅; deployed 4.2.0. Site: second Confluence space TWO (`Second Test Space`) left for tests; the big test page is in the trash | first real unit, no AI · Thu 3 Dec |
 | B Real pages and tickets | U2 Load Sample Data | todo | — | the app is on the site's Jira (installed 21 Nov) · Fri 4 Dec |
 | C Learn with the AI | U3 Learn a doc with the AI | todo | — | payment method added 21 Nov · Sat 5 – Sun 6 Dec |
 | C Learn with the AI | U4 The AI's questions at Learn | todo | — | Must (US-51) · Mon 7 Dec |
