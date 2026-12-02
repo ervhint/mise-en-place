@@ -63,7 +63,7 @@ type Doc = { pageId: string; title: string; state: PageState; notReq: boolean };
 const COLS = 10; // tables shown at once in the CRUD Matrix
 const actions = ['Ask the Client', 'Comes in a Later Doc', 'Not Needed'].map((a) => ({ label: a, value: a }));
 // Rule 27: dates show as placeholders in the prototype.
-const day = (iso?: string) => (iso ? '{date}' : '—');
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—');
 const FieldTitle = ({ children }: { children: string }) => <Text size="small" weight="semibold" color="color.text.subtle">{children}</Text>;
 type Pick = { label: string; value: string };
 
@@ -601,7 +601,7 @@ const App = () => {
   const qSection = (title: string, list: AskedQuestion[], cols: string[], widths: number[], cells: (x: AskedQuestion) => React.ReactNode[]) =>
     list.length > 0 && (
       <Stack space="space.100">
-        <Heading size="small">{`${title} ({questionCount})`}</Heading>
+        <Heading size="small">{`${title} (${list.length})`}</Heading>
         <DynamicTable
           head={table(cols, widths)}
           rows={list.map((x) => ({ key: x.id, cells: cells(x).map((content, i) => ({ key: cols[i] || 'Action', content })) }))}
@@ -639,7 +639,7 @@ const App = () => {
             <Text>{day(x.askedAt)}</Text>,
             <Button isDisabled={busy} onClick={() => setAnswering(x)}>Add the Answer</Button>,
           ])}
-          {qSection('Closed', qs.filter((x) => x.status !== 'New' && x.status !== 'Waiting'), ['Question', 'From the Doc', 'Outcome', 'Answer', 'Closed On', ''], [22, 20, 14, 18, 11, 15], (x) => [
+          {qSection('Closed', qs.filter((x) => x.status !== 'New' && x.status !== 'Waiting'), ['Question', 'From the Doc', 'Outcome', 'Answer', 'Closed On', ''], [34, 16, 12, 14, 12, 12], (x) => [
             <Text>{x.text}</Text>,
             docLink(x),
             <Text>{x.status}</Text>,
@@ -647,7 +647,7 @@ const App = () => {
             <Text>{day(x.closedAt)}</Text>,
             <Button isDisabled={busy} onClick={() => call('answerQuestion', { id: x.id, action: 'Move Back' })}>Move Back</Button>,
           ])}
-          {qNeedle && qs.length === 0 && <Muted>{'Nothing here matches "{searchText}".'}</Muted>}
+          {qNeedle && qs.length === 0 && <Muted>{`Nothing here matches "${qFind.trim()}".`}</Muted>}
         </>
       )}
     </Stack>
@@ -813,8 +813,8 @@ const App = () => {
               <Box xcss={bottomSpace}>
                 <Stack space="space.400">
                   <Stack space="space.050"><FieldTitle>Question</FieldTitle><Text>{seeing.text}</Text></Stack>
-                  <Stack space="space.050"><FieldTitle>Client's Answer</FieldTitle><Text>{'{clientAnswer}'}</Text></Stack>
-                  <Muted>{'Asked on {askedDate}, answered on {answeredDate}.'}</Muted>
+                  <Stack space="space.050"><FieldTitle>Client's Answer</FieldTitle><Text>{seeing.answer}</Text></Stack>
+                  <Muted>{seeing.askedAt ? `Asked on ${day(seeing.askedAt)}, answered on ${day(seeing.closedAt)}.` : `Answered on ${day(seeing.closedAt)}.`}</Muted>
                   <Buttons>
                     <Button appearance="primary" onClick={() => setSeeing(null)}>Close</Button>
                   </Buttons>

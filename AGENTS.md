@@ -75,12 +75,12 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 | --- | --- | --- |
 | `page:<pageId>` | the page record: space, title, status, ready version, who and when, its functions (rows), its draft | now (U1: carries `spaceId`; the list of pages is a key-prefix query on `page:`, the old `pages` key is gone) |
 | `change:<time>:<pageId>` | one Change Log row | U6 (replaces `changeLog`) |
-| `question:<id>` · `answer:<questionId>` | one AI question · what the BA did with it | U4 (replace `answers`) |
+| `question:<uuid>` · `answer:<questionId>` | one AI question (its space, doc or table+letter) · what the BA did with it | now (U4; replace `answers`) |
 | `job:<pageId>` | one AI job: learn (now) or change (U5); waiting / done / failed (`none`, `ai`, `budget`); the functions and the version read | now (U3) |
 | `spend:<yyyy-mm>` | dollars spent on this site this month | now (U3) |
 | `notReq` | page ids in Not Requirement Specs | now; U1 adds the space |
 | `sample:<spaceId>` | the Jira project picked, tickets and pages made (by title), `done` | now (U2; `sampleLoaded` is gone) |
-| `flags`, `changeLog`, `answers`, `answered` | prototype keys | go in U2, U4, U6, U7 |
+| `flags`, `changeLog` | prototype keys | go in U6, U7 |
 
 **Resolvers** (screen calls, `src/resolvers/index.ts`)
 - Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; prototype only: `setFlags`, `resetPage`, `resetAll` (gone in U7; `resetAll` stays in development only).

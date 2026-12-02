@@ -1,5 +1,5 @@
 // P4 mock data still left: the example change (U5), the people on tickets (U6) and the AI's questions (U4).
-import type { Affected, Draft, Letter, Matrix, Question } from './types';
+import type { Affected, Draft, Letter } from './types';
 
 // Rule 27: every value here is a {placeholder}. The five functions and tickets the example draft names (U5 replaces the draft).
 const fnName = ['{functionName1}', '{functionName2}', '{functionName3}', '{functionName4}', '{functionName5}'];
@@ -58,14 +58,4 @@ export function draftFor(page: Draft['page']): Draft {
     affected: structuredClone(affected),
     maybe: structuredClone(maybe),
   };
-}
-
-// What the AI could ask about a doc it read (P4 mock; P6: written by the AI from the real page).
-export const questionsFor = (pageId: string): Question[] => [{ id: `${pageId}-0`, pageId, doc: '{pageTitle}', text: '{aiQuestion}' }];
-
-// What the AI could ask about a gap in the CRUD Check, knowing the whole project (P4 mock; P6: written by the AI).
-// Only the first table with a missing Delete gets one: the AI asks each thing once.
-export function gapQuestionsFor(gaps: Matrix['gaps']): Question[] {
-  const table = Object.keys(gaps).find((e) => gaps[e].includes('D'));
-  return table ? [{ id: `gap-${table}-D`, pageId: '', doc: 'CRUD Check', table, text: '{aiQuestion}' }] : [];
 }

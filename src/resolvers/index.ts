@@ -9,7 +9,7 @@ import { listProjects } from '../jira';
 import { SAMPLE } from '../sample';
 import { loadSample } from '../sampleLoad';
 import { buildMatrix } from '../matrix';
-import { gapQuestionsFor, questionsFor, ticketPeople } from '../mock';
+import { ticketPeople } from '../mock';
 import * as store from '../store';
 import { notReqText, notReqTip, stateText, stateTip } from '../types';
 import type { Draft, Flags, FnRow, Learned, PageState, PageView, SpaceView } from '../types';
@@ -75,6 +75,11 @@ resolver.define('saveLearned', async ({ payload, context }) => {
   const readyBy = await userName((context as { accountId?: string }).accountId);
   const fns = (payload as { fns: Learned[] }).fns;
   await store.putPage({ ...rec, state: 'ready', fns, readyVersion, readyBy, readyAt: new Date().toISOString() });
+  // The questions the AI wrote while reading appear in New once the BA saves (AC-4.1); each under its own key (N-9).
+  for (const q of job?.questions ?? []) {
+    const gap = !!q.table;
+    await store.putQuestion({ ...q, id: crypto.randomUUID(), spaceId: rec.spaceId ?? '', pageId: gap ? '' : rec.pageId, doc: gap ? 'CRUD Check' : rec.title, at: new Date().toISOString() });
+  }
   await store.deleteJob(rec.pageId);
   return { ok: true };
 });
@@ -181,7 +186,6 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
     .sort((a, b) => a.title.localeCompare(b.title));
   const learned = pages.filter(isLearned).flatMap((p) => p.fns!.map((f) => ({ ...f, id: `${p.pageId}/${f.fn}` })));
   const changeLog = await store.getChangeLog();
-  const answers = await store.getAnswers();
   const row = (p: store.PageRecord, f?: Learned): FnRow => ({
     id: f ? `${p.pageId}/${f.fn}` : p.pageId,
     pageId: p.pageId,
@@ -198,8 +202,11 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
   });
   const functions = pages.flatMap((p) => (isLearned(p) ? p.fns!.map((f) => row(p, f)) : [row(p)]));
   const matrix = buildMatrix(learned);
-  // The AI's questions: on the gaps in the CRUD Check, then on each learned doc; each with what the BA did with it (none yet = New).
-  const questions = [...gapQuestionsFor(matrix.gaps), ...pages.filter(isLearned).flatMap((p) => questionsFor(p.pageId))];
+  // This space's questions the AI wrote (US-25), each with what the BA did with it (none yet = New).
+  const answers = await store.getAnswers();
+  const questions = (await store.allQuestions())
+    .filter((q) => q.spaceId === spaceId && !notReq.includes(q.pageId))
+    .sort((a, b) => a.at.localeCompare(b.at));
   return {
     sampleLoaded: !!(await store.getSample(spaceId))?.done,
     functions,
@@ -236,16 +243,14 @@ resolver.define('setNotReq', async ({ payload }) => {
 // Questions From the AI: a question moves New → Waiting for the Client → Closed, or New → Closed; Move Back makes it New again.
 resolver.define('answerQuestion', async ({ payload }) => {
   const { id, action, answer } = payload as { id: string; action: string; answer?: string };
-  const all = await store.getAnswers();
   const now = new Date().toISOString();
-  if (action === 'Move Back') delete all[id];
-  else if (action === 'Ask the Client') all[id] = { status: 'Waiting', askedAt: now };
+  if (action === 'Move Back') await store.deleteAnswer(id);
+  else if (action === 'Ask the Client') await store.putAnswer(id, { status: 'Waiting', askedAt: now });
   else if (action === 'Answered') {
     if (!answer?.trim()) return { ok: false };
-    all[id] = { ...all[id], status: 'Answered', answer: answer.trim(), closedAt: now };
-  } else if (action === 'Comes in a Later Doc' || action === 'Not Needed') all[id] = { status: action, closedAt: now };
+    await store.putAnswer(id, { ...(await store.getAnswer(id)), status: 'Answered', answer: answer.trim(), closedAt: now });
+  } else if (action === 'Comes in a Later Doc' || action === 'Not Needed') await store.putAnswer(id, { status: action, closedAt: now });
   else return { ok: false };
-  await store.setAnswers(all);
   return { ok: true };
 });
 

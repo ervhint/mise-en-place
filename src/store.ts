@@ -1,7 +1,7 @@
 // The only file that reads or writes Forge storage (KVS): pages, AI jobs, AI spend, the sample, and the prototype keys still left.
 import { kvs, WhereConditions } from '@forge/kvs';
 import type { Known } from './sampleLoad';
-import type { Answer, ChangeEntry, Draft, Flags, Learned, PageState } from './types';
+import type { Answer, ChangeEntry, Draft, Flags, Learned, PageState, Question } from './types';
 
 export type PageRecord = {
   pageId: string;
@@ -37,7 +37,8 @@ async function byPrefix<T>(prefix: string): Promise<{ key: string; value: T }[]>
 export const allPages = async () => (await byPrefix<PageRecord>('page:')).map((r) => r.value);
 
 // One AI job per page (U3: learn): waiting on the queue, done with what the AI found, or failed (budget / ai / none).
-export type Job = { status: 'waiting' | 'done' | 'failed'; at: string; error?: 'budget' | 'ai' | 'none'; fns?: Learned[]; version?: number };
+export type NewQuestion = Pick<Question, 'text' | 'table' | 'letter'>;
+export type Job = { status: 'waiting' | 'done' | 'failed'; at: string; error?: 'budget' | 'ai' | 'none'; fns?: Learned[]; questions?: NewQuestion[]; version?: number };
 export const getJob = (pageId: string) => kvs.get<Job>(`job:${pageId}`);
 export const putJob = (pageId: string, job: Job) => kvs.set(`job:${pageId}`, job);
 export const deleteJob = (pageId: string) => kvs.delete(`job:${pageId}`);
@@ -59,8 +60,14 @@ export const addChange = async (e: ChangeEntry) => kvs.set('changeLog', [e, ...(
 // Pages the BA moved to "Not Requirement Specs", and what the BA did with each AI question (by question id).
 export const getNotReq = async () => (await kvs.get<string[]>('notReq')) ?? [];
 export const setNotReq = (ids: string[]) => kvs.set('notReq', ids);
-export const getAnswers = async () => (await kvs.get<Record<string, Answer>>('answers')) ?? {};
-export const setAnswers = (a: Record<string, Answer>) => kvs.set('answers', a);
+
+// U4: one key per question and one per answer (N-9), so a project can hold 1,000 of each.
+export const putQuestion = (q: Question) => kvs.set(`question:${q.id}`, q);
+export const allQuestions = async () => (await byPrefix<Question>('question:')).map((r) => r.value);
+export const getAnswers = async () => Object.fromEntries((await byPrefix<Answer>('answer:')).map((r) => [r.key.slice('answer:'.length), r.value]));
+export const getAnswer = (id: string) => kvs.get<Answer>(`answer:${id}`);
+export const putAnswer = (id: string, a: Answer) => kvs.set(`answer:${id}`, a);
+export const deleteAnswer = (id: string) => kvs.delete(`answer:${id}`);
 
 export async function resetAll() {
   for (const p of await allPages()) await kvs.delete(`page:${p.pageId}`);
@@ -71,6 +78,7 @@ export async function resetAll() {
   await kvs.delete('sampleLoaded'); // the old flag, before U2
   await kvs.delete('changeLog');
   await kvs.delete('notReq');
-  await kvs.delete('answers');
-  await kvs.delete('answered'); // the old list, before 3.78
+  for (const prefix of ['question:', 'answer:']) for (const { key } of await byPrefix(prefix)) await kvs.delete(key);
+  await kvs.delete('answers'); // the old single keys, before U4
+  await kvs.delete('answered');
 }

@@ -111,7 +111,8 @@ export type ChangeEntry = {
 // One known doc on the app page: the function list and the traceability rows come from these.
 // The AI's question about what a doc doesn't say yet (P4: mock; P6: from the AI's reading).
 // A question from a gap in the CRUD Check has no doc: `table` names the gap's table instead.
-export type Question = { id: string; pageId: string; doc: string; text: string; table?: string };
+// `letter` is the missing C/R/U/D the gap question is about; `at` is when the AI asked it; `spaceId` keeps it in its project (US-25).
+export type Question = { id: string; spaceId: string; pageId: string; doc: string; text: string; table?: string; letter?: Letter; at: string };
 // What the BA did with a question. A question with no Answer is New; nothing is ever deleted.
 export type Answer = { status: 'Waiting' | 'Answered' | 'Comes in a Later Doc' | 'Not Needed'; askedAt?: string; closedAt?: string; answer?: string };
 export type AskedQuestion = Question & Omit<Partial<Answer>, 'status'> & { status: 'New' | Answer['status'] };
