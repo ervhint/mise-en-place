@@ -642,7 +642,7 @@ The samples are gone; the picked direction (Sample 07) is now the real Review. A
 **G4 feedback 4 (2026-11-19, Laras: "i just want it to be handled properly without saying that we're going to provide everything"):** the page says what it knows comes only from the docs.
 - The top line now reads "Built from what your docs say: if a doc doesn't say it, it isn't here."
 - Only 3 tabs depend on how complete the docs are (CRUD Matrix, Data Dictionary, CRUD Check). Function List, Traceability and Change Log come from Confluence, Jira and the BA's clicks.
-- A doc that names its tables but not its fields: the Data Dictionary row shows "Not described in the doc". A missing purpose shows "Not in the doc." in the Function List. An info note listing the thin docs by name was tried and removed (Laras: with many docs, a list like that is wrong; the rows already show it).
+- A doc that names its tables but not its fields: the Data Dictionary row shows "Not in the doc." (since the prototype; same words everywhere). A missing purpose shows "Not in the doc." in the Function List. An info note listing the thin docs by name was tried and removed (Laras: with many docs, a list like that is wrong; the rows already show it).
 - Prototype switch "Some docs are thin (Book appointment names no fields)" shows it. Checked in Chrome; the switch was left on for Laras.
 - P5 must cover the real Learn for this "tables only" case (Find then matches by table, which may flag extra functions; the BA removes them in the Review).
 

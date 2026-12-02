@@ -24,7 +24,18 @@ modules:
       function: on-page-updated
       events:
         - avi:confluence:updated:page
+  llm:
+    - key: mise-en-place-llm
+      model:
+        - claude
+  consumer:
+    - key: ai-jobs-consumer
+      queue: ai-jobs
+      function: ai-worker
   function:
+    - key: ai-worker
+      handler: index.worker
+      timeoutSeconds: 300
     - key: resolver
       handler: index.handler
     - key: byline-props

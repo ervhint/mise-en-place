@@ -3,63 +3,75 @@
 import { useEffect, useState } from 'react';
 import { Box, Button, DynamicTable, Heading, Inline, Spinner, Stack, Text, xcss } from '@forge/react';
 import { invoke, router } from '@forge/bridge';
-import type { PageView } from '../types';
-import { Learn } from './learn';
+import type { Learned, PageView } from '../types';
+import { Learn, ticketLine } from './learn';
 import { Review } from './review';
 import { AiTag, budgetText, Buttons, LetterTag, LinkButton, Muted, Notice, tableEnd, verb } from './ui';
 
-// Rule 27: every value in the line is a placeholder.
-const readyLine = '{pageTitle}, version {readyVersion}, marked ready by {baName}, {readyDate}';
+// "Title, version 4, marked ready by Name, 5 Dec 2026" (the date in the reader's own format).
+const readyLine = (v: PageView) =>
+  [`${v.title}, version ${v.readyVersion ?? '—'}, marked ready by ${v.readyBy ?? '—'}`, v.readyAt && new Date(v.readyAt).toLocaleDateString(undefined, { dateStyle: 'medium' })]
+    .filter(Boolean)
+    .join(', ');
 
 // Only as wide as the link, so the empty space beside it isn't clickable.
 const fitLink = xcss({ width: 'fit-content' });
 
+// One block per function (Figma version 18): its data, a link to the Data Dictionary, its tickets.
 function ReadyInfo({ v, close, onSeeDictionary }: { v: PageView; close: () => void; onSeeDictionary?: (fn: string) => void }) {
-  const rows = (v.learned?.rows ?? []).map((r, i) => ({
-    key: `${r.entity}-${r.field}-${i}`,
-    cells: [
-      { key: 'table', content: <Text>{r.entity}</Text> },
-      { key: 'field', content: <Text>{r.field}</Text> },
-      // Tags straight in the row (no Letters wrapper): the wrapper is taller than a tag and pushed the text below the other cells.
-      {
-        key: 'letter',
-        content: (
-          <Inline space="space.050" alignBlock="center">
-            {r.letters.map((l) => <LetterTag key={l} letter={l} />)}
-            <Text>{r.letters.map((l) => verb[l]).join(', ')}</Text>
-          </Inline>
-        ),
-      },
-    ],
-  }));
-  const fn = v.learned?.fn;
+  const rowsOf = (f: Learned) =>
+    f.rows.map((r, i) => ({
+      key: `${r.entity}-${r.field}-${i}`,
+      cells: [
+        { key: 'table', content: <Text>{r.entity}</Text> },
+        {
+          key: 'field',
+          content: (
+            <Stack space="space.025">
+              {r.field ? <Text>{r.field}</Text> : <Muted>Not in the doc.</Muted>}
+              {r.alias && <Muted>{`In this doc: "${r.alias}"`}</Muted>}
+            </Stack>
+          ),
+        },
+        // Tags straight in the row (no Letters wrapper): the wrapper is taller than a tag and pushed the text below the other cells.
+        {
+          key: 'letter',
+          content: (
+            <Inline space="space.050" alignBlock="center">
+              {r.letters.map((l) => <LetterTag key={l} letter={l} />)}
+              <Text>{r.letters.map((l) => verb[l]).join(', ')}</Text>
+            </Inline>
+          ),
+        },
+      ],
+    }));
   return (
     <Stack space="space.300">
       <Stack space="space.100">
         <Heading size="medium">Ready, Watching for Changes</Heading>
-        <Muted>{readyLine}</Muted>
+        <Muted>{readyLine(v)}</Muted>
       </Stack>
-      {v.learned && (
-        <Stack space="space.100">
+      {(v.fns ?? []).map((f, k) => (
+        <Stack key={`${f.fn}-${k}`} space="space.100">
           <Inline space="space.100" alignBlock="baseline">
-            <Heading size="xsmall">Data It Uses</Heading>
+            <Heading size="xsmall">{`Function: ${f.fn}`}</Heading>
             <AiTag>Learned by the AI</AiTag>
           </Inline>
           <Box xcss={tableEnd}>
             <DynamicTable
               head={{ cells: [{ key: 'table', content: 'Table', width: 16 }, { key: 'field', content: 'Field', width: 21 }, { key: 'letter', content: 'What It Does', width: 63 }] }}
-              rows={rows}
+              rows={rowsOf(f)}
               rowsPerPage={20}
             />
           </Box>
-          {fn && onSeeDictionary && (
+          {onSeeDictionary && (
             <Box xcss={fitLink}>
-              <LinkButton onClick={() => onSeeDictionary(fn)}>See in Data Dictionary</LinkButton>
+              <LinkButton onClick={() => onSeeDictionary(f.fn)}>See in Data Dictionary</LinkButton>
             </Box>
           )}
+          <Muted>{ticketLine(f.tickets)}</Muted>
         </Stack>
-      )}
-      {v.learned && <Muted>{`Linked ticket: ${v.learned.ticket ?? '—'}`}</Muted>}
+      ))}
       <Buttons><Button appearance="primary" onClick={close}>Close</Button></Buttons>
     </Stack>
   );

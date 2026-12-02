@@ -18,7 +18,7 @@ const confluence = (newest: Record<string, number>) =>
     return ok({ title: `Page ${id}`, spaceId: 's1', version: { number: newest[id], createdAt: '2026-12-03T10:00:00.000Z', authorId: 'a1' } });
   });
 const asRecord = (pageId: string, over: Partial<store.PageRecord> = {}): store.PageRecord => ({
-  pageId, spaceId: 's1', title: `Page ${pageId}`, doc: 'register', state: 'ready', readyVersion: 2, ...over,
+  pageId, spaceId: 's1', title: `Page ${pageId}`, state: 'ready', readyVersion: 2, ...over,
 });
 
 describe('noticing edits', () => {

@@ -1,8 +1,7 @@
-// Shapes shared by the resolvers and the screens. Some still fit only the sample (one function per doc, one ticket per function,
-// rows that don't name their field, one letter per affected function): each unit changes them to docs/PLAN.md §3, Shapes for any project.
+// Shapes shared by the resolvers and the screens. The draft still fits only the sample (rows that don't name their field,
+// one letter per affected function): U5 changes it to docs/PLAN.md §3, Shapes for any project.
 
 export type Letter = 'C' | 'R' | 'U' | 'D';
-export type DocKey = 'register' | 'edit' | 'book' | 'sms' | 'cancel';
 
 // What the item under the page title shows.
 // writing → ready (after Learn) → review (after an edit) → ready (after Post / Tell Nobody).
@@ -32,10 +31,11 @@ export const notReqTip = "You moved this page to Not Requirement Specs, so Mise 
 // One thing a function does with one field of one table, e.g. Send reminder SMS reads Patient / Phone number.
 export type Row = { entity: string; field: string; letters: Letter[]; alias?: string };
 
+// One function the AI found in a doc. A doc can have several (Shapes S1); a function is known by its page and its name (S2).
 export type Learned = {
   fn: string;
-  purpose?: string; // one line from the doc's Purpose, for the function list
-  ticket: string | null;
+  purpose?: string; // the AI's one line about what the function does
+  tickets: string[]; // the page's own Jira tickets that are about this function (none, one or several, PLAN §6 Q17)
   rows: Row[];
 };
 
@@ -68,20 +68,16 @@ export type Draft = {
 
 // Prototype switches (P4 only) that show the rare states without waiting for them to happen.
 export type Flags = {
-  budgetUsed: boolean;
-  aiFails: boolean;
-  nothingFound: boolean;
   postFails: boolean;
-  thinDocs: boolean; // the space page acts as if the third function's doc names no fields and no purpose
 };
 
 export type PageView = {
   pageId: string;
   title: string;
-  doc: DocKey;
   state: PageState;
   flags: Flags;
-  learned?: Learned;
+  budgetUsed?: boolean; // this month's AI budget is used up: Mark as Ready says so at once
+  fns?: Learned[];
   draft?: Draft;
   readyVersion?: number;
   readyBy?: string;
@@ -92,10 +88,11 @@ export type PageView = {
 export type Matrix = {
   fns: string[];
   entities: string[];
-  grid: Record<string, Record<string, Letter[]>>; // grid[function][table]
+  names: Record<string, string>; // function id → its name (two docs can each have a "Search")
+  grid: Record<string, Record<string, Letter[]>>; // grid[function id][table]
   gaps: Record<string, Letter[]>; // letters no function does yet, per table
-  // The data dictionary: one row per field, its other names in the docs, and who uses it.
-  dictionary: { entity: string; field: string; aliases: string[]; usedBy: { fn: string; letters: Letter[] }[] }[];
+  // The data dictionary: one row per field (field '' = the doc names only the table), its other names in the docs, and who uses it.
+  dictionary: { entity: string; field: string; aliases: string[]; usedBy: { id: string; fn: string; letters: Letter[] }[] }[];
 };
 
 // One change log entry: saved when the BA posts a Review or chooses Tell Nobody.
@@ -119,13 +116,15 @@ export type Question = { id: string; pageId: string; doc: string; text: string; 
 export type Answer = { status: 'Waiting' | 'Answered' | 'Comes in a Later Doc' | 'Not Needed'; askedAt?: string; closedAt?: string; answer?: string };
 export type AskedQuestion = Question & Omit<Partial<Answer>, 'status'> & { status: 'New' | Answer['status'] };
 
+// One row per learned function, or one per doc not learned yet (fn null).
 export type FnRow = {
+  id: string; // "<pageId>/<function name>", or the pageId for a doc not learned yet
   pageId: string;
   title: string;
-  fn: string | null; // the function the AI learned from this page
+  fn: string | null;
   state: PageState;
   learned: boolean;
-  ticket: string | null;
+  tickets: string[];
   purpose: string;
   owner: string | null; // who marked the doc as ready
   readyVersion: number | null;

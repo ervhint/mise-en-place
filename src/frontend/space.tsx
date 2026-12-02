@@ -68,11 +68,7 @@ const FieldTitle = ({ children }: { children: string }) => <Text size="small" we
 type Pick = { label: string; value: string };
 
 const flagLabels: { key: keyof Flags; label: string }[] = [
-  { key: 'budgetUsed', label: 'The AI budget is used up' },
-  { key: 'aiFails', label: 'The AI fails' },
-  { key: 'nothingFound', label: 'The AI finds nothing in the doc' },
   { key: 'postFails', label: 'Posting fails on one ticket' },
-  { key: 'thinDocs', label: 'Some docs are thin ({functionName3} names no fields)' },
 ];
 
 
@@ -95,7 +91,7 @@ const when = () => '{dateTime}';
 const table = (cols: string[], widths?: number[], tags: Record<string, string> = {}) => ({
   cells: cols.map((c, i) => ({
     key: c,
-    content: tags[c] ? <Inline space="space.100" alignBlock="baseline"><Text weight="medium" size="small">{c}</Text><AiTag>{tags[c]}</AiTag></Inline> : c,
+    content: tags[c] ? <Inline space="space.100" alignBlock="baseline" shouldWrap><Text weight="medium" size="small">{c}</Text><AiTag>{tags[c]}</AiTag></Inline> : c,
     width: widths?.[i],
   })),
 });
@@ -213,28 +209,31 @@ const App = () => {
 
   const link = (path: string, text: string) => <Text><Link href={`${site}${path}`} openNewTab>{text}</Link></Text>;
   const pageLink = (f: FnRow, text = f.title) => link(`/wiki/pages/viewpage.action?pageId=${f.pageId}`, text);
-  const ticketLink = (key: string | null) => (key ? link(`/browse/${key}`, key) : <Muted>—</Muted>);
+  const ticketLinks = (keys: string[]) =>
+    keys.length ? <Stack space="space.025">{keys.map((k) => <React.Fragment key={k}>{link(`/browse/${k}`, k)}</React.Fragment>)}</Stack> : <Muted>—</Muted>;
 
   const m = view.matrix;
   const learnedCount = m.fns.length;
-  // Learned functions in the matrix's order, then the docs not learned yet.
+  // Learned functions in the matrix's order, then the docs not learned yet (one row each).
   const fns = [...view.functions].sort((a, b) => {
-    const i = (f: FnRow) => (f.learned && f.fn ? m.fns.indexOf(f.fn) : 99);
+    const i = (f: FnRow) => (f.learned ? m.fns.indexOf(f.id) : m.fns.length);
     return i(a) - i(b);
   });
   const learnedFns = fns.filter((f) => f.learned);
-  const notLearned = fns.length - learnedFns.length;
+  const learnedDocs = new Set(learnedFns.map((f) => f.pageId)).size;
+  // From the docs list: the app has no record of a doc nobody has opened yet.
+  const notLearned = (docs ?? []).filter((d) => !d.notReq && d.state === 'writing').length;
   const notAll =
     notLearned > 0 ? (
-      <Muted>{"{notLearnedCount} docs aren't learned yet, so this may be missing functions."}</Muted>
+      <Muted>{notLearned === 1 ? "1 doc isn't learned yet, so this may be missing functions." : `${notLearned} docs aren't learned yet, so this may be missing functions.`}</Muted>
     ) : null;
 
   // Search: one box filters every tab. A function matches by its name, or by any table, field or other name it uses.
   const needle = q.trim().toLowerCase();
   const has = (...xs: (string | null | undefined)[]) => !needle || xs.some((x) => (x ?? '').toLowerCase().includes(needle));
   const dict = m.dictionary.filter((d) => has(d.entity, d.field, ...d.aliases, ...d.usedBy.map((u) => u.fn)));
-  const hitFns = new Set(m.fns.filter((f) => has(f) || dict.some((d) => d.usedBy.some((u) => u.fn === f))));
-  const fnHit = (f: FnRow) => has(f.title, f.ticket, f.purpose, f.owner) || (!!f.fn && hitFns.has(f.fn));
+  const hitFns = new Set(m.fns.filter((f) => has(m.names[f]) || dict.some((d) => d.usedBy.some((u) => u.id === f))));
+  const fnHit = (f: FnRow) => has(f.title, ...f.tickets, f.purpose, f.owner) || hitFns.has(f.id);
 
   // One tab: the "not learned yet" card, or a short intro, the table (20 rows a page), a no-match line and the "not all learned" note.
   const panel = (o: { empty: boolean; emptyTitle: string; emptyText?: string; intro: string; head: string[]; widths?: number[]; tags?: Record<string, string>; rows: object[]; before?: React.ReactNode; after?: React.ReactNode; partial?: boolean }) => (
@@ -246,7 +245,7 @@ const App = () => {
           {o.intro && <Muted>{o.intro}</Muted>}
           {o.before}
           <DynamicTable head={table(o.head, o.widths, o.tags)} rows={o.rows as never} rowsPerPage={20} />
-          {needle && o.rows.length === 0 && <Muted>{'Nothing here matches "{searchText}".'}</Muted>}
+          {needle && o.rows.length === 0 && <Muted>{`Nothing here matches "${q.trim()}".`}</Muted>}
           {o.after}
           {o.partial !== false && notAll}
         </Stack>
@@ -260,7 +259,7 @@ const App = () => {
   const shownTables = tables.slice(colPage * COLS, colPage * COLS + COLS);
   const tablePager = tables.length > COLS && (
     <Inline space="space.100" alignBlock="center" alignInline="end">
-      <Text size="small">{'Tables {firstTable}–{lastTable} of {tableCount}'}</Text>
+      <Text size="small">{`Tables ${shownTables[0]}–${shownTables[shownTables.length - 1]} of ${tables.length}`}</Text>
       <Button isDisabled={colPage === 0} onClick={() => setColPage(colPage - 1)}>Previous Tables</Button>
       <Button isDisabled={(colPage + 1) * COLS >= tables.length} onClick={() => setColPage(colPage + 1)}>Next Tables</Button>
     </Inline>
@@ -270,13 +269,13 @@ const App = () => {
   const few = (items: React.ReactNode[], search: string) => (
     <Stack space="space.025">
       {items.slice(0, 3)}
-      {items.length > 3 && <LinkButton onClick={() => showAll(search)}>{'+{moreCount} more'}</LinkButton>}
+      {items.length > 3 && <LinkButton onClick={() => showAll(search)}>{`+${items.length - 3} more`}</LinkButton>}
     </Stack>
   );
   const matrixRows = [
     ...m.fns.filter((f) => hitFns.has(f)).map((f) => ({
       key: f,
-      cells: [{ key: 'Function', content: <Text weight="semibold">{f}</Text> }, ...shownTables.map((e) => ({ key: e, content: <Letters letters={m.grid[f][e]} /> }))],
+      cells: [{ key: 'Function', content: <Text weight="semibold">{m.names[f]}</Text> }, ...shownTables.map((e) => ({ key: e, content: <Letters letters={m.grid[f][e]} /> }))],
     })),
     ...[{
       key: 'gaps',
@@ -305,7 +304,7 @@ const App = () => {
         return {
           key: l,
           content: who.length ? (
-            few(who.map((f) => <Text key={f} size="small">{f}</Text>), e)
+            few(who.map((f) => <Text key={f} size="small">{m.names[f]}</Text>), e)
           ) : (
             <Stack space="space.025">
               <Inline>
@@ -321,9 +320,9 @@ const App = () => {
 
   // Function List: the matrix's rows, with the ticket key as the ID.
   const fnRows = fns.filter(fnHit).map((f) => ({
-    key: f.pageId,
+    key: f.id,
     cells: [
-      { key: 'ID', content: ticketLink(f.ticket) },
+      { key: 'ID', content: ticketLinks(f.tickets) },
       { key: 'Function', content: pageLink(f, f.fn ?? f.title) },
       {
         key: 'What It Does',
@@ -345,7 +344,7 @@ const App = () => {
         key: 'Used By',
         content: few(
           d.usedBy.map((u) => (
-            <Inline key={u.fn} space="space.075" alignBlock="baseline">
+            <Inline key={u.id} space="space.075" alignBlock="baseline">
               <Text size="small">{u.fn}</Text>
               <Letters letters={u.letters} />
             </Inline>
@@ -358,12 +357,12 @@ const App = () => {
 
   // Traceability (light): each requirement linked to its ticket and the people on it.
   const traceRows = learnedFns.filter(fnHit).map((f) => ({
-    key: f.pageId,
+    key: f.id,
     cells: [
       { key: 'Requirement Page', content: pageLink(f) },
-      { key: 'Ready Version', content: <Text>{'Version {readyVersion}'}</Text> },
+      { key: 'Ready Version', content: <Text>{`Version ${f.readyVersion ?? '—'}`}</Text> },
       { key: 'Page History', content: link(`/wiki/spaces/${spaceKey}/history/${f.pageId}`, 'Page History') },
-      { key: 'Jira Ticket', content: f.ticket ? ticketLink(f.ticket) : <Lozenge appearance="removed">No Jira Ticket</Lozenge> },
+      { key: 'Jira Ticket', content: f.tickets.length ? ticketLinks(f.tickets) : <Lozenge appearance="removed">No Jira Ticket</Lozenge> },
       {
         key: 'People on the Ticket',
         content: f.people.length ? (
@@ -372,7 +371,7 @@ const App = () => {
           <Muted>—</Muted>
         ),
       },
-      { key: 'Changes Posted', content: <Text>{'{changeCount}'}</Text> },
+      { key: 'Changes Posted', content: <Text>{String(f.changes)}</Text> },
     ],
   }));
 
@@ -571,7 +570,7 @@ const App = () => {
         <Muted>
           {learnedCount === 0
             ? 'Nothing yet. This fills in as you mark docs as ready.'
-            : 'Learned from {learnedDocCount} docs.'}
+            : learnedDocs === 1 ? 'Learned from 1 doc.' : `Learned from ${learnedDocs} docs.`}
         </Muted>
       </Stack>
       {learnedCount > 0 && (
@@ -738,12 +737,12 @@ const App = () => {
             for each Jira ticket. Nobody is told until you post it.
           </Text>
           <Stack space="space.075">
-            <Text>{'AI used on this site this month: {usedAmount} of {capAmount}'}</Text>
+            <Text>{`AI used on this site this month: $${budget.used.toFixed(2)} of $${budget.cap.toFixed(2)}`}</Text>
             <Box xcss={narrow}>
-              <ProgressBar value={budget.used / budget.cap} ariaLabel="AI budget used" />
+              <ProgressBar value={Math.min(1, budget.used / budget.cap)} ariaLabel="AI budget used" />
             </Box>
           </Stack>
-          {flags.budgetUsed && (
+          {budget.used >= budget.cap && (
             <SectionMessage appearance="warning" title="AI Budget Used Up">
               <Text>{budgetText}</Text>
             </SectionMessage>

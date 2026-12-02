@@ -46,6 +46,15 @@ vi.mock('@forge/bridge', () => ({
   view: { close: vi.fn(), getContext: vi.fn() },
 }));
 
+// Forge LLM: each test says what the AI answers with mockResolvedValue.
+vi.mock('@forge/llm', () => ({ chat: vi.fn() }));
+
+// The AI job queue: push is recorded, nothing runs. A test runs the worker itself.
+vi.mock('@forge/events', () => {
+  const push = vi.fn(async () => ({ jobId: 'job-1' }));
+  return { Queue: class { push = push; }, push };
+});
+
 beforeEach(async () => {
   const { kvs } = (await import('@forge/kvs')) as unknown as { kvs: { clear: () => void } };
   kvs.clear();

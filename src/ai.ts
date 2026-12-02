@@ -1,0 +1,26 @@
+// The one function every AI call goes through: it checks this month's spend against the site's cap first,
+// calls Forge LLM, and adds the call's real cost after (docs/PLAN.md §4 rule 4).
+import { chat } from '@forge/llm';
+import type { Prompt } from '@forge/llm';
+import { addSpend, getSpend } from './store';
+
+declare const process: { env: Record<string, string | undefined> }; // Forge's Node runtime; no @types/node here
+
+// Forge LLM prices in $ per million tokens in / out, checked 2 Dec 2026 (pricing page of 17 Nov).
+export const MODEL = 'claude-opus-5-5'; // T-3.9: the most complete reader, $0.014 a reading (PLAN §5)
+const PRICE: Record<string, [number, number]> = { 'claude-haiku-5-5': [0.5, 2.5], 'claude-sonnet-5-5': [2, 10], 'claude-opus-5-5': [4, 20] };
+
+// The cap per site per month: a Forge variable per environment ($15 development, $3 production). Unset = the judge's $3.
+export const cap = () => Number(process.env.AI_CAP_USD || 3);
+export const budgetLeft = async () => (await getSpend()) < cap();
+
+export class BudgetUsedUp extends Error {}
+
+export async function askAI(req: Omit<Prompt, 'model'>) {
+  if (!(await budgetLeft())) throw new BudgetUsedUp();
+  const res = await chat({ model: MODEL, ...req });
+  const u = res.usage ?? {};
+  const [i, o] = PRICE[MODEL];
+  await addSpend(((u.input_tokens ?? 0) * i + (u.output_tokens ?? 0) * o) / 1e6);
+  return res;
+}

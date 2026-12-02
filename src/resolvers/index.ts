@@ -1,48 +1,47 @@
-// The backend the screens call with invoke(). P4: real page titles and storage, mock AI and mock posting.
+// The backend the screens call with invoke(). Real: pages, Learn with the AI (U3), the sample. Still mock: the change check and posting.
 import Resolver from '@forge/resolver';
 import api, { assumeTrustedRoute, route } from '@forge/api';
-import { getPageInfo } from '../confluence';
+import { Queue } from '@forge/events';
+import { budgetLeft, cap } from '../ai';
+import { getPageInfo, userName } from '../confluence';
 import { noticeEdit } from '../events';
 import { listProjects } from '../jira';
 import { SAMPLE } from '../sample';
 import { loadSample } from '../sampleLoad';
-import { BA, buildMatrix, docForTitle, gapQuestionsFor, learnedFor, questionsFor, ticketPeople } from '../mock';
+import { buildMatrix } from '../matrix';
+import { gapQuestionsFor, questionsFor, ticketPeople } from '../mock';
 import * as store from '../store';
 import { notReqText, notReqTip, stateText, stateTip } from '../types';
 import type { Draft, Flags, FnRow, Learned, PageState, PageView, SpaceView } from '../types';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const CAP = 15;
+const aiJobs = new Queue({ key: 'ai-jobs' });
+const TOO_LONG = 4 * 60_000; // a learn job still waiting after this has failed (a job must end within 3 minutes, N-2)
 
 type Ctx = { extension?: { content?: { id?: string | number } } };
 const contentId = (context: Ctx) => String(context.extension?.content?.id ?? '');
 // The page a window works on: the one it names (from the app page), else the page it's on.
 const pageOf = (payload: unknown, context: Ctx) => (payload as { pageId?: string } | undefined)?.pageId || contentId(context);
 
-// Records saved before the placeholders (2 Dec) hold made-up values: treat them as not learned yet.
-const current = (l?: Learned) => !!l && l.fn.startsWith('{');
+// Records saved before U3 hold the prototype's made-up functions (no `fns`): they count as not learned yet.
+const isLearned = (p: store.PageRecord) => p.state !== 'writing' && !!p.fns?.length;
 
 // Finds or creates the app's record for a page.
 async function ensurePage(pageId: string) {
   const found = await store.getPage(pageId);
-  if (found && found.learned && !current(found.learned)) {
-    const fresh: store.PageRecord = { pageId, title: found.title, doc: found.doc, state: 'writing' };
+  if (found && found.state !== 'writing' && !isLearned(found)) {
+    const fresh: store.PageRecord = { pageId, spaceId: found.spaceId, title: found.title, state: 'writing' };
     await store.putPage(fresh);
     return fresh;
   }
   if (found) return found;
   const info = await getPageInfo(pageId);
-  const title = info?.title ?? 'This page';
-  const taken = (await store.allPages()).map((p) => p.doc);
-  const rec: store.PageRecord = { pageId, spaceId: info?.spaceId, title, doc: docForTitle(title, taken), state: 'writing' };
+  const rec: store.PageRecord = { pageId, spaceId: info?.spaceId, title: info?.title ?? 'This page', state: 'writing' };
   await store.putPage(rec);
   return rec;
 }
 
-async function budget(flags: Flags) {
-  const learned = (await store.allPages()).filter((p) => p.state !== 'writing').length;
-  return { used: flags.budgetUsed ? CAP : Math.round((0.18 + learned * 0.09) * 100) / 100, cap: CAP };
-}
+const budget = async () => ({ used: Math.round((await store.getSpend()) * 100) / 100, cap: cap() });
 
 const resolver = new Resolver();
 
@@ -50,25 +49,33 @@ const resolver = new Resolver();
 
 resolver.define('getPageView', async ({ payload, context }): Promise<PageView> => {
   const rec = await ensurePage(pageOf(payload, context));
-  return { ...rec, readyBy: rec.readyBy ?? BA, flags: await store.getFlags() };
+  return { ...rec, flags: await store.getFlags(), budgetUsed: !(await budgetLeft()) };
 });
 
+// Yes, Read It: the AI reads the page on the queue (Forge's 25 s limit); the window asks getJob every few seconds.
 resolver.define('readPage', async ({ payload, context }) => {
   const rec = await ensurePage(pageOf(payload, context));
-  const flags = await store.getFlags();
-  if (flags.budgetUsed) return { error: 'budget' };
-  await wait(2500);
-  if (flags.aiFails) return { error: 'ai' };
-  if (flags.nothingFound) return { error: 'none' };
-  const learned = learnedFor(rec.doc);
-  return { learned };
+  if (!(await budgetLeft())) return { error: 'budget' };
+  await store.putJob(rec.pageId, { status: 'waiting', at: new Date().toISOString() });
+  await aiJobs.push({ body: { pageId: rec.pageId } });
+  return { waiting: true };
 });
 
+resolver.define('getJob', async ({ payload, context }) => {
+  const job = await store.getJob(pageOf(payload, context));
+  if (job?.status === 'waiting' && Date.now() - Date.parse(job.at) > TOO_LONG) return { ...job, status: 'failed', error: 'ai' };
+  return job ?? null;
+});
+
+// Save What Was Learned: exactly what the BA kept, with the version the AI read, the BA's real name and the date.
 resolver.define('saveLearned', async ({ payload, context }) => {
   const rec = await ensurePage(pageOf(payload, context));
-  // The page's real version in Confluence at the moment it is marked ready.
-  const readyVersion = (await getPageInfo(rec.pageId))?.version?.number;
-  await store.putPage({ ...rec, state: 'ready', learned: (payload as { learned: Learned }).learned, readyVersion, readyBy: BA, readyAt: new Date().toISOString() });
+  const job = await store.getJob(rec.pageId);
+  const readyVersion = job?.version ?? (await getPageInfo(rec.pageId))?.version?.number;
+  const readyBy = await userName((context as { accountId?: string }).accountId);
+  const fns = (payload as { fns: Learned[] }).fns;
+  await store.putPage({ ...rec, state: 'ready', fns, readyVersion, readyBy, readyAt: new Date().toISOString() });
+  await store.deleteJob(rec.pageId);
   return { ok: true };
 });
 
@@ -123,9 +130,8 @@ resolver.define('closeDraft', async ({ payload, context }) => {
 
 resolver.define('retryCheck', async ({ payload, context }) => {
   const rec = await ensurePage(pageOf(payload, context));
-  const flags = await store.getFlags();
   await wait(1500);
-  if (flags.budgetUsed || flags.aiFails) return { ok: false };
+  if (!(await budgetLeft())) return { ok: false };
   if (!rec.draft) return { ok: false };
   await store.putPage({ ...rec, state: 'review' });
   return { ok: true };
@@ -167,54 +173,41 @@ resolver.define('listDocs', async ({ context }) => {
 
 resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
   const spaceId = spaceOf(context);
-  const flags = await store.getFlags();
   // Pages moved to "Not Requirement Specs" are left out of everything the app has learned.
   const notReq = await store.getNotReq();
-  const pages = (await store.allPages()).filter((p) => p.spaceId === spaceId && !notReq.includes(p.pageId)); // one space is one project (US-25)
-  const isLearned = (p: store.PageRecord) => p.state !== 'writing' && current(p.learned);
-  // Prototype: "Some docs are thin" makes the third function's doc look like a doc that names no fields and no purpose.
-  const asLearned = (p: store.PageRecord): Learned => {
-    const l = p.learned as Learned;
-    if (!(flags.thinDocs && p.doc === 'book')) return l;
-    const tables = [...new Set(l.rows.map((r) => r.entity))];
-    const rows = tables.map((e) => {
-      const of = l.rows.filter((r) => r.entity === e);
-      const letters = (['C', 'R', 'U', 'D'] as const).filter((x) => of.some((r) => r.letters.includes(x)));
-      return { entity: e, field: '', letters: [...letters] };
-    });
-    return { ...l, purpose: '', rows };
-  };
-  const learned = pages.filter(isLearned).map(asLearned);
+  // One space is one project (US-25). Docs A to Z by title, each doc's functions in the doc's own order.
+  const pages = (await store.allPages())
+    .filter((p) => p.spaceId === spaceId && !notReq.includes(p.pageId))
+    .sort((a, b) => a.title.localeCompare(b.title));
+  const learned = pages.filter(isLearned).flatMap((p) => p.fns!.map((f) => ({ ...f, id: `${p.pageId}/${f.fn}` })));
   const changeLog = await store.getChangeLog();
   const answers = await store.getAnswers();
-  const functions: FnRow[] = pages.map((p) => {
-    const l = isLearned(p) ? asLearned(p) : undefined;
-    const ticket = l?.ticket ?? null;
-    return {
-      pageId: p.pageId,
-      title: p.title,
-      fn: l?.fn ?? null,
-      state: p.state,
-      learned: !!l,
-      ticket,
-      purpose: l?.purpose ?? '',
-      owner: l ? (p.readyBy ?? BA) : null,
-      readyVersion: l ? (p.readyVersion ?? 1) : null,
-      people: ticket ? (ticketPeople[ticket] ?? []) : [],
-      changes: changeLog.filter((c) => c.outcome === 'Posted' && c.title === p.title).length,
-    };
+  const row = (p: store.PageRecord, f?: Learned): FnRow => ({
+    id: f ? `${p.pageId}/${f.fn}` : p.pageId,
+    pageId: p.pageId,
+    title: p.title,
+    fn: f?.fn ?? null,
+    state: p.state,
+    learned: !!f,
+    tickets: f?.tickets ?? [],
+    purpose: f?.purpose ?? '',
+    owner: f ? (p.readyBy ?? null) : null,
+    readyVersion: f ? (p.readyVersion ?? null) : null,
+    people: (f?.tickets ?? []).flatMap((t) => ticketPeople[t] ?? []),
+    changes: changeLog.filter((c) => c.outcome === 'Posted' && c.title === p.title).length,
   });
+  const functions = pages.flatMap((p) => (isLearned(p) ? p.fns!.map((f) => row(p, f)) : [row(p)]));
   const matrix = buildMatrix(learned);
   // The AI's questions: on the gaps in the CRUD Check, then on each learned doc; each with what the BA did with it (none yet = New).
-  const questions = [...gapQuestionsFor(matrix.gaps), ...pages.filter(isLearned).flatMap((p) => questionsFor(p.pageId, p.doc))];
+  const questions = [...gapQuestionsFor(matrix.gaps), ...pages.filter(isLearned).flatMap((p) => questionsFor(p.pageId))];
   return {
     sampleLoaded: !!(await store.getSample(spaceId))?.done,
     functions,
     matrix,
     changeLog,
     questions: questions.map((q) => ({ ...q, ...answers[q.id], status: answers[q.id]?.status ?? 'New' })),
-    budget: await budget(flags),
-    flags,
+    budget: await budget(),
+    flags: await store.getFlags(),
   };
 });
 
@@ -265,7 +258,7 @@ resolver.define('setFlags', async ({ payload }) => {
 
 resolver.define('resetPage', async ({ payload }) => {
   const rec = await store.getPage((payload as { pageId: string }).pageId);
-  if (rec) await store.putPage({ ...rec, state: 'writing', learned: undefined, draft: undefined });
+  if (rec) await store.putPage({ ...rec, state: 'writing', fns: undefined, draft: undefined });
   return { ok: true };
 });
 

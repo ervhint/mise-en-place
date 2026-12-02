@@ -20,6 +20,20 @@ export async function getPageInfo(pageId: string, app?: boolean): Promise<PageIn
   return null;
 }
 
+// The page's words and tables (Confluence storage format) and the version they are from. Asked as the app: the AI worker has no user.
+export async function getPageBody(pageId: string): Promise<PageInfo & { body: string }> {
+  const res = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${pageId}?body-format=storage`);
+  if (!res.ok) throw new Error(`Couldn't read the page: Confluence answered ${res.status}`);
+  const p = (await res.json()) as { title: string; spaceId: string | number; version?: Version; body?: { storage?: { value?: string } } };
+  return { title: p.title, spaceId: String(p.spaceId), version: p.version, body: p.body?.storage?.value ?? '' };
+}
+
+// The Jira tickets a page links: Jira macros and /browse/ links, each once, in page order.
+export function ticketsIn(body: string): string[] {
+  const keys = [...body.matchAll(/ac:name="key">([A-Z][A-Z0-9_]+-\d+)<|\/browse\/([A-Z][A-Z0-9_]+-\d+)/g)].map((m) => m[1] ?? m[2]);
+  return [...new Set(keys)];
+}
+
 // The current page with exactly this title in a space, if there is one.
 export async function findPage(spaceId: string, title: string): Promise<string | null> {
   const res = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces/${spaceId}/pages?title=${title}&status=current&limit=1`);

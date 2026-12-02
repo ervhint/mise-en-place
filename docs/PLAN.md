@@ -262,7 +262,7 @@ Acceptance (Given/When/Then):
 - AC-3.5 Given the AI finds nothing, then "No Functions Found" shows. Given the AI fails or takes too long, then "Couldn't Read This Doc" with Try Again shows, and the doc stays in Writing.
 - AC-3.6 Given any AI call, when it ends, then its real cost is added to this site's spend for the month, and the line "AI used on this site this month: $x of $y" shows it. The cap y is a Forge variable per environment: $15 in development, $3 in production.
 - AC-3.7 Given the spend has reached the cap, when the BA clicks Mark as Ready, then "AI Budget Used Up" shows and no AI call is made.
-- AC-3.8 Given a doc that names its tables but no fields, when it is learned, then its rows are table-level, and the Data Dictionary shows "Not described in the doc" (DESIGN §6b).
+- AC-3.8 Given a doc that names its tables but no fields, when it is learned, then its rows are table-level, and the Data Dictionary shows "Not in the doc." (DESIGN §6b).
 - AC-3.9 Given the sample docs, when the cheaper and the stronger model each read them once, then the pick and the cost per reading are written in §5 (§6 Q3).
 - AC-3.10 Given every sample doc learned, when the CRUD Matrix, Data Dictionary, Function List and CRUD Check open, then they show the key points written in the sample's file (today docs/EXAMPLE-PROJECT.md): its gaps, and the field the unlinked doc calls by another name. Other cells may differ where the AI reads a doc another way.
 - AC-3.11 (Shapes S2) Given two docs that each have a function with the same name, when both are learned, then both stay in the CRUD Matrix, Function List and Data Dictionary; neither replaces the other.
@@ -424,6 +424,7 @@ Should: US-50 → U8; US-52 → U10 (cut 2 Dec). Could: US-53 → U11, US-54 →
 | 2026-12-02 | Back to P4 for rule 27 (workflow V17): every value on every screen is a `{placeholder}`, real site values included; prototype 3.87.0 (commit 674b041). G4 passed again | Laras: "i think everything is already ok" |
 | 2026-12-02 | P5 check against 3.87.0: each unit puts back the real values for the placeholders it owns (§4 rule 8); new calendar from Thu 3 Dec, golden path by Sun 13 Dec; U10, U11 and U12 cut to Won't | U1 was due 23 Nov, and no days were left for them. Laras: "Yes, apply all" |
 | 2026-12-02 | G5 passed again: the build plan and the test plan match the prototype 3.87.0; P6 goes on with U1 | Laras: "i have approve all of them" |
+| 2026-12-02 | T-3.9 (AC-3.9): Haiku 5.5, Sonnet 5.5 and Opus 5.5 each read the 5 sample docs once. Cost per reading: Haiku $0.0015, Sonnet $0.006, Opus $0.014. All three linked "patient mobile" to Phone number and kept the tickets right. Opus was the most complete (Book appointment creates and reads Date and time; Cancel appointment reads Date and time) and copied the doc's words exactly ("patient mobile"); Sonnet missed one or two reads; Haiku missed more. Golden path (5 readings + 1 check) costs well under N-3's $0.50 on any of them. Laras picked Opus 5.5 for learning (§6 Q3): readings happen once per doc, so quality matters more than the extra cent | Run on the developer site through a temporary web trigger, removed after; Laras: "opus is too pricey but fit my needed", Claude recommended Opus 
 
 ## 6. Open questions
 
