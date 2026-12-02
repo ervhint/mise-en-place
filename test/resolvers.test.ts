@@ -11,13 +11,13 @@ const confluenceAnswers = (body: unknown) =>
 const space = { extension: { space: { id: '100' } } };
 
 describe('resolvers with Forge mocked', () => {
-  it('Docs in This Space lists the pages Confluence returns, with the state the app stored', async () => {
+  it('Docs in This Space lists the pages Confluence returns in title order, titles shown as {pageTitle} (rule 27)', async () => {
     confluenceAnswers({ results: [{ id: 2, title: 'Page B' }, { id: 1, title: 'Page A' }] });
     await call('setNotReq', { pageId: '2', on: true }, space);
 
     expect(await call('listDocs', {}, space)).toEqual([
-      { pageId: '1', title: 'Page A', state: 'writing', notReq: false },
-      { pageId: '2', title: 'Page B', state: 'writing', notReq: true },
+      { pageId: '1', title: '{pageTitle}', state: 'writing', notReq: false },
+      { pageId: '2', title: '{pageTitle}', state: 'writing', notReq: true },
     ]);
     expect(await bylineProps({ extension: { content: { id: 2 } } })).toEqual({
       title: 'Mise en Place: Not a Requirement Spec',

@@ -39,7 +39,6 @@ import type { AskedQuestion, Flags, FnRow, Letter, PageState, SpaceView } from '
 import { AiTag, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken } from './ui';
 import { PageWindow } from './window';
 
-const money = (n: number) => `$${n.toFixed(2)}`;
 const narrow = xcss({ maxWidth: '320px' });
 const tabBody = xcss({ paddingTop: 'space.200' });
 const narrowSearch = xcss({ width: '320px' });
@@ -63,16 +62,17 @@ const menuGroups = [
 type Doc = { pageId: string; title: string; state: PageState; notReq: boolean };
 const COLS = 10; // tables shown at once in the CRUD Matrix
 const actions = ['Ask the Client', 'Comes in a Later Doc', 'Not Needed'].map((a) => ({ label: a, value: a }));
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—');
+// Rule 27: dates show as placeholders in the prototype.
+const day = (iso?: string) => (iso ? '{date}' : '—');
 const FieldTitle = ({ children }: { children: string }) => <Text size="small" weight="semibold" color="color.text.subtle">{children}</Text>;
-const jiraSpaces = [{ label: 'CLINIC (Clinic Booking)', value: 'CLINIC' }];
+const jiraSpaces = [{ label: '{jiraSpaceKey} ({jiraSpaceName})', value: 'jira' }];
 
 const flagLabels: { key: keyof Flags; label: string }[] = [
   { key: 'budgetUsed', label: 'The AI budget is used up' },
   { key: 'aiFails', label: 'The AI fails' },
   { key: 'nothingFound', label: 'The AI finds nothing in the doc' },
   { key: 'postFails', label: 'Posting fails on one ticket' },
-  { key: 'thinDocs', label: 'Some docs are thin (Book appointment names no fields)' },
+  { key: 'thinDocs', label: 'Some docs are thin ({functionName3} names no fields)' },
 ];
 
 
@@ -88,7 +88,7 @@ const NotYet = ({ title, children }: { title: string; children: string }) => (
 
 const startHint = "Mark a doc as ready when it's done.";
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = () => '{dateTime}';
 
 // Column titles, with optional widths in % so IDs and names don't break mid-word.
 // A column title can carry the purple AI tag (e.g. "What It Does" learned by the AI).
@@ -195,21 +195,21 @@ const App = () => {
   const menu = menuPick ?? (focus || view.matrix.fns.length ? DOCS : START);
 
   const link = (path: string, text: string) => <Text><Link href={`${site}${path}`} openNewTab>{text}</Link></Text>;
-  const pageLink = (f: FnRow) => link(`/wiki/pages/viewpage.action?pageId=${f.pageId}`, f.title);
+  const pageLink = (f: FnRow, text = f.title) => link(`/wiki/pages/viewpage.action?pageId=${f.pageId}`, text);
   const ticketLink = (key: string | null) => (key ? link(`/browse/${key}`, key) : <Muted>—</Muted>);
 
   const m = view.matrix;
   const learnedCount = m.fns.length;
   // Learned functions in the matrix's order, then the docs not learned yet.
   const fns = [...view.functions].sort((a, b) => {
-    const i = (f: FnRow) => (f.learned ? m.fns.indexOf(f.title) : 99);
+    const i = (f: FnRow) => (f.learned && f.fn ? m.fns.indexOf(f.fn) : 99);
     return i(a) - i(b);
   });
   const learnedFns = fns.filter((f) => f.learned);
   const notLearned = fns.length - learnedFns.length;
   const notAll =
     notLearned > 0 ? (
-      <Muted>{`${notLearned} ${notLearned === 1 ? "doc isn't" : "docs aren't"} learned yet, so this may be missing functions.`}</Muted>
+      <Muted>{"{notLearnedCount} docs aren't learned yet, so this may be missing functions."}</Muted>
     ) : null;
 
   // Search: one box filters every tab. A function matches by its name, or by any table, field or other name it uses.
@@ -217,7 +217,7 @@ const App = () => {
   const has = (...xs: (string | null | undefined)[]) => !needle || xs.some((x) => (x ?? '').toLowerCase().includes(needle));
   const dict = m.dictionary.filter((d) => has(d.entity, d.field, ...d.aliases, ...d.usedBy.map((u) => u.fn)));
   const hitFns = new Set(m.fns.filter((f) => has(f) || dict.some((d) => d.usedBy.some((u) => u.fn === f))));
-  const fnHit = (f: FnRow) => has(f.title, f.ticket, f.purpose, f.owner) || hitFns.has(f.title);
+  const fnHit = (f: FnRow) => has(f.title, f.ticket, f.purpose, f.owner) || (!!f.fn && hitFns.has(f.fn));
 
   // One tab: the "not learned yet" card, or a short intro, the table (20 rows a page), a no-match line and the "not all learned" note.
   const panel = (o: { empty: boolean; emptyTitle: string; emptyText?: string; intro: string; head: string[]; widths?: number[]; tags?: Record<string, string>; rows: object[]; before?: React.ReactNode; after?: React.ReactNode; partial?: boolean }) => (
@@ -229,7 +229,7 @@ const App = () => {
           {o.intro && <Muted>{o.intro}</Muted>}
           {o.before}
           <DynamicTable head={table(o.head, o.widths, o.tags)} rows={o.rows as never} rowsPerPage={20} />
-          {needle && o.rows.length === 0 && <Muted>{`Nothing here matches "${q.trim()}".`}</Muted>}
+          {needle && o.rows.length === 0 && <Muted>{'Nothing here matches "{searchText}".'}</Muted>}
           {o.after}
           {o.partial !== false && notAll}
         </Stack>
@@ -243,7 +243,7 @@ const App = () => {
   const shownTables = tables.slice(colPage * COLS, colPage * COLS + COLS);
   const tablePager = tables.length > COLS && (
     <Inline space="space.100" alignBlock="center" alignInline="end">
-      <Text size="small">{`Tables ${colPage * COLS + 1}–${colPage * COLS + shownTables.length} of ${tables.length}`}</Text>
+      <Text size="small">{'Tables {firstTable}–{lastTable} of {tableCount}'}</Text>
       <Button isDisabled={colPage === 0} onClick={() => setColPage(colPage - 1)}>Previous Tables</Button>
       <Button isDisabled={(colPage + 1) * COLS >= tables.length} onClick={() => setColPage(colPage + 1)}>Next Tables</Button>
     </Inline>
@@ -253,7 +253,7 @@ const App = () => {
   const few = (items: React.ReactNode[], search: string) => (
     <Stack space="space.025">
       {items.slice(0, 3)}
-      {items.length > 3 && <LinkButton onClick={() => showAll(search)}>{`+${items.length - 3} more`}</LinkButton>}
+      {items.length > 3 && <LinkButton onClick={() => showAll(search)}>{'+{moreCount} more'}</LinkButton>}
     </Stack>
   );
   const matrixRows = [
@@ -307,7 +307,7 @@ const App = () => {
     key: f.pageId,
     cells: [
       { key: 'ID', content: ticketLink(f.ticket) },
-      { key: 'Function', content: pageLink(f) },
+      { key: 'Function', content: pageLink(f, f.fn ?? f.title) },
       {
         key: 'What It Does',
         content: !f.learned ? <Muted>—</Muted> : f.purpose ? <Text>{f.purpose}</Text> : <Muted>Not in the doc.</Muted>,
@@ -344,7 +344,7 @@ const App = () => {
     key: f.pageId,
     cells: [
       { key: 'Requirement Page', content: pageLink(f) },
-      { key: 'Ready Version', content: <Text>{`Version ${f.readyVersion}`}</Text> },
+      { key: 'Ready Version', content: <Text>{'Version {readyVersion}'}</Text> },
       { key: 'Page History', content: link(`/wiki/spaces/${spaceKey}/history/${f.pageId}`, 'Page History') },
       { key: 'Jira Ticket', content: f.ticket ? ticketLink(f.ticket) : <Lozenge appearance="removed">No Jira Ticket</Lozenge> },
       {
@@ -355,7 +355,7 @@ const App = () => {
           <Muted>—</Muted>
         ),
       },
-      { key: 'Changes Posted', content: <Text>{String(f.changes)}</Text> },
+      { key: 'Changes Posted', content: <Text>{'{changeCount}'}</Text> },
     ],
   }));
 
@@ -363,10 +363,10 @@ const App = () => {
   const logRows = view.changeLog.filter((c) => has(c.title, c.headline, c.why, ...c.tickets)).map((c, i) => ({
     key: `${c.at}-${i}`,
     cells: [
-      { key: 'When', content: <Text size="small">{when(c.at)}</Text> },
-      { key: 'Doc', content: <Text>{`${c.title}, version ${c.fromVersion} → ${c.toVersion}`}</Text> },
+      { key: 'When', content: <Text size="small">{when()}</Text> },
+      { key: 'Doc', content: <Text>{`${c.title}, version {fromVersion} → {toVersion}`}</Text> },
       { key: 'What Changed', content: <Text>{c.headline}</Text> },
-      { key: 'Why', content: c.why ? <Text>{c.why}</Text> : <Muted>—</Muted> },
+      { key: 'Why', content: c.why ? <Text>{'{why}'}</Text> : <Muted>—</Muted> },
       {
         key: 'Decision',
         content: (
@@ -432,8 +432,8 @@ const App = () => {
   const reqDocs = (docs ?? []).filter((d) => !d.notReq);
   const counts = (st: PageState) => reqDocs.filter((d) => d.state === st).length;
   const statusOptions = [
-    { label: `All (${reqDocs.length})`, value: 'all' },
-    ...(Object.keys(stateText) as PageState[]).filter((st) => counts(st) > 0).map((st) => ({ label: `${stateText[st]} (${counts(st)})`, value: st })),
+    { label: 'All ({docCount})', value: 'all' },
+    ...(Object.keys(stateText) as PageState[]).filter((st) => counts(st) > 0).map((st) => ({ label: `${stateText[st]} ({docCount})`, value: st })),
   ];
   const findNeedle = find.trim().toLowerCase();
   const found = (d: Doc) => !findNeedle || d.title.toLowerCase().includes(findNeedle);
@@ -514,10 +514,10 @@ const App = () => {
             defaultPage={focusIndex >= 0 ? Math.floor(focusIndex / 20) + 1 : 1}
             highlightedRowIndex={focusIndex >= 0 ? [focusIndex % 20] : undefined}
           />
-          {shown.length === 0 && <Muted>{findNeedle ? `No doc matches "${find.trim()}".` : 'No doc has this status.'}</Muted>}
+          {shown.length === 0 && <Muted>{findNeedle ? 'No doc matches "{searchText}".' : 'No doc has this status.'}</Muted>}
           {notReqDocs.length > 0 && (
             <Stack space="space.100">
-              <Heading size="small">{`Not Requirement Specs (${notReqDocs.length})`}</Heading>
+              <Heading size="small">{'Not Requirement Specs ({docCount})'}</Heading>
               <DynamicTable
                 head={{ cells: [{ key: 'Doc', content: 'Doc' }, { key: 'Action', content: 'Action' }] }}
                 rows={notReqDocs.map((d) => ({
@@ -544,7 +544,7 @@ const App = () => {
         <Muted>
           {learnedCount === 0
             ? 'Nothing yet. This fills in as you mark docs as ready.'
-            : `Learned from ${learnedCount} ${learnedCount === 1 ? 'doc' : 'docs'}.`}
+            : 'Learned from {learnedDocCount} docs.'}
         </Muted>
       </Stack>
       {learnedCount > 0 && (
@@ -575,7 +575,7 @@ const App = () => {
   const qSection = (title: string, list: AskedQuestion[], cols: string[], widths: number[], cells: (x: AskedQuestion) => React.ReactNode[]) =>
     list.length > 0 && (
       <Stack space="space.100">
-        <Heading size="small">{`${title} (${list.length})`}</Heading>
+        <Heading size="small">{`${title} ({questionCount})`}</Heading>
         <DynamicTable
           head={table(cols, widths)}
           rows={list.map((x) => ({ key: x.id, cells: cells(x).map((content, i) => ({ key: cols[i] || 'Action', content })) }))}
@@ -621,7 +621,7 @@ const App = () => {
             <Text>{day(x.closedAt)}</Text>,
             <Button isDisabled={busy} onClick={() => call('answerQuestion', { id: x.id, action: 'Move Back' })}>Move Back</Button>,
           ])}
-          {qNeedle && qs.length === 0 && <Muted>{`Nothing here matches "${qFind.trim()}".`}</Muted>}
+          {qNeedle && qs.length === 0 && <Muted>{'Nothing here matches "{searchText}".'}</Muted>}
         </>
       )}
     </Stack>
@@ -714,7 +714,7 @@ const App = () => {
             for each Jira ticket. Nobody is told until you post it.
           </Text>
           <Stack space="space.075">
-            <Text>{`AI used on this site this month: ${money(budget.used)} of ${money(budget.cap)}`}</Text>
+            <Text>{'AI used on this site this month: {usedAmount} of {capAmount}'}</Text>
             <Box xcss={narrow}>
               <ProgressBar value={budget.used / budget.cap} ariaLabel="AI budget used" />
             </Box>
@@ -790,8 +790,8 @@ const App = () => {
               <Box xcss={bottomSpace}>
                 <Stack space="space.400">
                   <Stack space="space.050"><FieldTitle>Question</FieldTitle><Text>{seeing.text}</Text></Stack>
-                  <Stack space="space.050"><FieldTitle>Client's Answer</FieldTitle><Text>{seeing.answer ?? ''}</Text></Stack>
-                  <Muted>{`Asked on ${day(seeing.askedAt)}, answered on ${day(seeing.closedAt)}.`}</Muted>
+                  <Stack space="space.050"><FieldTitle>Client's Answer</FieldTitle><Text>{'{clientAnswer}'}</Text></Stack>
+                  <Muted>{'Asked on {askedDate}, answered on {answeredDate}.'}</Muted>
                   <Buttons>
                     <Button appearance="primary" onClick={() => setSeeing(null)}>Close</Button>
                   </Buttons>

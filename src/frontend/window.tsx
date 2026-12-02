@@ -8,11 +8,8 @@ import { Learn } from './learn';
 import { Review } from './review';
 import { AiTag, budgetText, Buttons, LetterTag, LinkButton, Muted, Notice, tableEnd, verb } from './ui';
 
-// e.g. "Register patient, version 1, marked ready by Maya Lestari, 19 Nov" (no date for docs marked ready before 3.59).
-const readyLine = (v: PageView) =>
-  [v.title, `version ${v.readyVersion ?? 1}`, v.readyBy && `marked ready by ${v.readyBy}`, v.readyAt && new Date(v.readyAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })]
-    .filter(Boolean)
-    .join(', ');
+// Rule 27: every value in the line is a placeholder.
+const readyLine = '{pageTitle}, version {readyVersion}, marked ready by {baName}, {readyDate}';
 
 // Only as wide as the link, so the empty space beside it isn't clickable.
 const fitLink = xcss({ width: 'fit-content' });
@@ -40,7 +37,7 @@ function ReadyInfo({ v, close, onSeeDictionary }: { v: PageView; close: () => vo
     <Stack space="space.300">
       <Stack space="space.100">
         <Heading size="medium">Ready, Watching for Changes</Heading>
-        <Muted>{readyLine(v)}</Muted>
+        <Muted>{readyLine}</Muted>
       </Stack>
       {v.learned && (
         <Stack space="space.100">

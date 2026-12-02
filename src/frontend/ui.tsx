@@ -23,8 +23,6 @@ export const page = xcss({ width: '100%', maxWidth: '1200px', paddingBlock: 'spa
 
 export const verb: Record<Letter, string> = { C: 'Creates', R: 'Reads', U: 'Updates', D: 'Deletes' };
 
-export const ticketWord = (n: number) => (n === 1 ? 'Ticket' : 'Tickets');
-
 // Where a change came from (research: MDPI 2024, Smartsheet 2024, aqua 2026).
 export const sources = [
   { label: 'Client or Business Request', value: 'client' },

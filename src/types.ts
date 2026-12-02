@@ -72,7 +72,7 @@ export type Flags = {
   aiFails: boolean;
   nothingFound: boolean;
   postFails: boolean;
-  thinDocs: boolean; // the space page acts as if Book appointment names no fields and no purpose
+  thinDocs: boolean; // the space page acts as if the third function's doc names no fields and no purpose
 };
 
 export type PageView = {
@@ -122,6 +122,7 @@ export type AskedQuestion = Question & Omit<Partial<Answer>, 'status'> & { statu
 export type FnRow = {
   pageId: string;
   title: string;
+  fn: string | null; // the function the AI learned from this page
   state: PageState;
   learned: boolean;
   ticket: string | null;

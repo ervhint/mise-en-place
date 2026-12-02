@@ -20,7 +20,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | T-0.1 | AC-0.1 | unit | `npm test` | every test runs with Forge mocked; all pass | ✅ | 21 Nov: 9/9 pass; `test/resolvers.test.ts` calls `listDocs` through the real resolver with storage and Confluence mocked |
 | T-0.2 | AC-0.2 | unit | `buildMatrix` and `buildComment` on small made-up examples (not the sample docs) | letters in C R U D order, the gaps, the dictionary; the comment's parts come in order | ✅ | 21 Nov: `test/matrix.test.ts`, `test/comment.test.ts` |
-| T-0.3 | AC-0.3 | CI | push to `main` | one job: `npm ci`, type check, `npm test` (+ `forge lint`); green | ⏭ | runs on the first push; `forge lint` left out (needs a login, AGENTS.md Commands). Same steps passed in a clean local copy |
+| T-0.3 | AC-0.3 | CI | push to `main` | one job: `npm ci`, type check, `npm test` (+ `forge lint`); green | ✅ | 22 Nov: run 44928039315 on a159f62, green in 33 s (`npm ci`, type check, `npm test`); `forge lint` left out (needs a login, AGENTS.md Commands) |
 | T-0.4 | AC-0.4 | review | read AGENTS.md as a new chat would | the test command and the architecture are there | ✅ | 21 Nov: AGENTS.md Commands and Architecture |
 | T-1.1 | AC-1.1, US-01, US-08 | e2e golden | mark a sample doc ready; edit it in Confluence; Update; reload; open Docs in This Space | "Change to Review" under the title and in the list within a minute; See the Change's top line has the real versions, editor and time | ⏭ | |
 | T-1.2 | AC-1.2, US-16 | e2e | edit the same page again before deciding | still one draft: "version <ready> → <newest>" | ⏭ | |

@@ -5,7 +5,7 @@ Deadline: Wed 23 Dec 2026, 03:00 WIB (Tue 22 Dec, 12:00 PST). Aim to submit Mon 
 
 ## Read first
 
-- Workflow: `HACKATHON-WORKFLOW-V14.md` (gitignored; V14 since 20 Nov).
+- Workflow: `HACKATHON-WORKFLOW-V17.md` (gitignored; V17 since 2 Dec). Its localhost, Vercel and Supabase steps don't apply: brief §10 wins.
 - Brief: `internal/codegeist-2026.md`. Where the two disagree on stack, deploy or testing, **brief §10 wins**.
 - The idea: `internal/codegeist-2026-final-idea.md`, and the logic of every step: `internal/codegeist-2026-logic.md`. Both are from 19 Nov, before the plan: where they disagree with docs/PLAN.md, the plan wins.
 - Progress: `PROGRESS.md`. Plan, units and decisions log: `docs/PLAN.md`. Test plan: `docs/TESTS.md`.
@@ -101,6 +101,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 - **Rule 19:** use Claude in Chrome for all browser work: research, reading pages, checking the app on the site, screenshots, testing. Never the built-in browser pane or Playwright. During research only look: never sign in, submit forms or change anything. If Chrome isn't connected, say so and ask before using anything else.
 - **Rule 24:** write every answer to the user simply. Answer first, then only the details needed. Short sentences, everyday words, one idea per sentence. Explain a technical term the first time. Keep file names, commands and code exact. When explaining a fix, a plan or a choice: what's wrong, then what you'll change, then a small example of the result (e.g. the new lines as they will look). Name things plainly, not "that table". If Laras doesn't understand, explain again in simpler words, not the same ones.
 - **Rule 23:** UI labels in Title Case; sentences in sentence case. Written in the text, not with CSS.
+- **Rule 27:** on every prototype screen and mock, a value that changes is a `{placeholder}` in curly braces, camelCase (`{functionName}`, `{editorName}`, `{date}`), never a made-up name, number or date. Fixed text is real copy. Examples from the plan or the sample (the clinic, its people and fields) never appear as mock values. Form hints say what to type, never `{…}`. Seed and demo data in P6/P7 hold real-looking values.
 - **Rule 20:** the repo is Laras's alone. No `Co-Authored-By` or "Generated with Claude Code" lines in commits or PRs. Commit with Laras's own git identity.
 - **Rule 15:** Laras approves every commit and push (files, message, branch shown first).
 - **Rule 16:** `ponytail` for all code: the simplest solution that works, no extras. Naming it doesn't load it: load the `ponytail` skill (Skill tool) before writing any code in a chat.

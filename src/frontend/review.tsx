@@ -24,7 +24,7 @@ import {
 import { invoke } from '@forge/bridge';
 import type { Affected, Draft, PageView } from '../types';
 import { buildComment } from '../comment';
-import { AiTag, Buttons, KindTag, LetterTag, Muted, Notice, sources, sunken, tableEnd, ticketWord, verb, waitBox } from './ui';
+import { AiTag, Buttons, KindTag, LetterTag, Muted, Notice, sources, sunken, tableEnd, verb, waitBox } from './ui';
 import type { Source } from './ui';
 
 type Phase = 'draft' | 'posting' | 'posted' | 'partial' | 'closed' | 'waiting';
@@ -32,10 +32,6 @@ const FIRST = 5; // functions shown before "Show N More"
 const fnRow = xcss({ paddingBlock: 'space.200' });
 const divider = xcss({ height: '1px', backgroundColor: 'color.border' });
 const groupGap = xcss({ paddingBlockStart: 'space.300' }); // keeps "Maybe Affected" apart from the group above
-// "A", "A and B", "A, B and C"
-const listOf = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-// Names when there are a few, a count when there are many.
-const fewOrCount = (xs: string[], one: string, many: string) => (xs.length <= 3 ? listOf(xs) : `${xs.length} ${xs.length === 1 ? one : many}`);
 type Doc = React.ComponentProps<typeof AdfRenderer>['document'];
 
 export function Review({ view, onClose }: { view: PageView; onClose: () => void }) {
@@ -64,8 +60,10 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   const people = draft.people.filter((p) => p.tickets.some((t) => told.some((a) => a.key === t)));
   const why = [source?.label, note.trim()].filter(Boolean).join('. ');
   const mentionsFor = (key: string) => people.filter((p) => mentioned.includes(p.name) && p.tickets.includes(key)).map((p) => p.name);
+  // Rule 27: the preview shows the versions and the typed "why" as placeholders; buildComment itself stays real for P6.
+  const shown = { ...draft, page: { ...draft.page, fromVersion: '{fromVersion}', toVersion: '{toVersion}' } } as unknown as Draft;
   const commentFor = (a: Affected) =>
-    buildComment({ draft, a, others: told.filter((o) => o.key !== a.key), why, mentions: mentionsFor(a.key), pageUrl }) as unknown as Doc;
+    buildComment({ draft: shown, a, others: told.filter((o) => o.key !== a.key), why: why && '{why}', mentions: mentionsFor(a.key), pageUrl }) as unknown as Doc;
   const tagged = people.filter((p) => mentioned.includes(p.name)).map((p) => p.name);
 
   const post = async (keys: string[], tryNo: number) => {
@@ -88,7 +86,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   if (phase === 'posting') {
     return (
       <Stack space="space.200">
-        <Heading size="medium">{`Posting on ${n} ${ticketWord(n)}…`}</Heading>
+        <Heading size="medium">{'Posting on {ticketCount} Tickets…'}</Heading>
         <Box xcss={waitBox}><ProgressBar isIndeterminate ariaLabel="Posting" /></Box>
       </Stack>
     );
@@ -99,12 +97,12 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
     return (
       <Stack space="space.300">
         {phase === 'posted' ? (
-          <SectionMessage appearance="success" title={`Posted on ${result.posted.length} ${ticketWord(result.posted.length)}`}>
-            <Text>{`${result.posted.join(', ')}. Jira notified the people you picked, and the matrix learned the change.`}</Text>
+          <SectionMessage appearance="success" title="Posted on {ticketCount} Tickets">
+            <Text>{`{ticketKeys}. Jira notified the people you picked, and the matrix learned the change.`}</Text>
           </SectionMessage>
         ) : (
-          <SectionMessage appearance="warning" title={`Posted on ${result.posted.length} of ${n} Tickets`}>
-            <Text>{`${result.failed.join(', ')} failed: Jira didn't answer. The others are done, and nothing was posted twice.`}</Text>
+          <SectionMessage appearance="warning" title="Posted on {postedCount} of {ticketCount} Tickets">
+            <Text>{`{ticketKey} failed: Jira didn't answer. The others are done, and nothing was posted twice.`}</Text>
           </SectionMessage>
         )}
         <Stack space="space.050">
@@ -128,7 +126,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
             <>
               <Button appearance="subtle" onClick={onClose}>Close and Try Later</Button>
               <Button appearance="primary" onClick={() => { setAttempt(attempt + 1); post(result.failed, attempt + 1); }}>
-                {`Try Again on ${result.failed.join(', ')}`}
+                {'Try Again on {ticketKey}'}
               </Button>
             </>
           ) : (
@@ -209,7 +207,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
     <Stack space="space.400">
       <Stack space="space.100">
         <Heading size="medium">See the Change</Heading>
-        <Muted>{`${page.title}, version ${page.fromVersion} → ${page.toVersion}, edited by ${page.editedBy}, ${page.editedAt}. Nobody is told until you decide.`}</Muted>
+        <Muted>{`${page.title}, version {fromVersion} → {toVersion}, edited by ${page.editedBy}, ${page.editedAt}. Nobody is told until you decide.`}</Muted>
       </Stack>
 
       <Stack space="space.150">
@@ -230,13 +228,13 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
 
       <>
           <Stack space="space.150">
-            <Heading size="medium">{`2. Functions Affected (${affected.length})`}</Heading>
+            <Heading size="medium">{'2. Functions Affected ({affectedCount})'}</Heading>
             {affected.length > 0 ? (
               <Stack space="space.100">
                 {fnList}
                 {affected.length > FIRST && !showAll && (
                   <Inline>
-                    <Button appearance="subtle" onClick={() => setShowAll(true)}>{`Show ${affected.length - FIRST} More`}</Button>
+                    <Button appearance="subtle" onClick={() => setShowAll(true)}>{'Show {moreCount} More'}</Button>
                   </Inline>
                 )}
               </Stack>
@@ -245,7 +243,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
               <Box xcss={groupGap}>
               <Stack space="space.100">
                 <Inline space="space.100" alignBlock="baseline">
-                  <Heading size="small">{`Maybe Affected (${maybe.length})`}</Heading>
+                  <Heading size="small">{'Maybe Affected ({maybeCount})'}</Heading>
                   <AiTag>The AI's Guess</AiTag>
                 </Inline>
                 {maybeList}
@@ -266,7 +264,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
             </Stack>
             <Stack space="space.050">
               <Label labelFor="note">Note</Label>
-              <Textfield id="note" placeholder="For example: found while testing the form" defaultValue="" onChange={(e) => setNote(e.target.value)} />
+              <Textfield id="note" placeholder="What led to this change" defaultValue="" onChange={(e) => setNote(e.target.value)} />
             </Stack>
           </Stack>
 
@@ -300,14 +298,14 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
         <Stack space="space.150">
           {n > 0 && (
             <Text>
-              {`Posting adds a comment to ${fewOrCount(told.map((a) => a.key), 'Jira ticket', 'Jira tickets')}${tagged.length ? `, and tags ${fewOrCount(tagged, 'person', 'people')}` : ''}.`}
+              {`Posting adds a comment to {ticketKeys}${tagged.length ? ', and tags {personNames}' : ''}.`}
             </Text>
           )}
           <Buttons>
             <Button appearance="subtle" onClick={() => finish('closed')}>Tell Nobody</Button>
             <Button appearance="subtle" onClick={() => finish('waiting')}>Decide Later</Button>
             <Button appearance="primary" isDisabled={n === 0} onClick={() => post(told.map((a) => a.key), attempt)}>
-              {`Post to ${n} Jira ${ticketWord(n)}`}
+              {'Post to {ticketCount} Jira Tickets'}
             </Button>
           </Buttons>
         </Stack>

@@ -695,3 +695,5 @@ The samples are gone; the picked direction (Sample 07) is now the real Review. A
 | 2026-11-19 | Research round 4 + G4 feedback 2 (Laras: "Yes, all three") | Data Dictionary tab, Owner and Page History in the Function List, "No Jira Ticket" warning. Done in app 3.7.0 (§6b). G4 still open |
 | 2026-11-19 | G4 click-through, app page (Laras) | Feedback: show every BA document the app gives, with "not learned yet" states. Done in app 3.6.0 (§6b, G4 feedback). G4 still open |
 | 2026-11-21 | G4 | **Passed.** Laras reviewed every screen (prototype 3.84.0, commit e8d3b3b) and started P5 ("we are in P5 right? do it") |
+| 2026-12-02 | Back to P4 for V17 rule 27 (chat mise-P4-01) | Every value on every screen is a `{placeholder}`, real site values included; numbered where the shape needs them apart. One hint with a made-up example reworded ("What led to this change"). better-writing: no findings. App 3.87.0 |
+| 2026-12-02 | G4 (again) | **Passed.** Laras: "i think everything is already ok", move to P5 to check the plan is up to date |

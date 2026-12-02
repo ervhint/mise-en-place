@@ -8,6 +8,8 @@ import type { Draft, Flags, FnRow, Learned, PageState, PageView, SpaceView } fro
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const CAP = 15;
+// Rule 27: the screens show a page's title as this placeholder; the real title stays in storage.
+const PAGE = '{pageTitle}';
 
 type Ctx = { extension?: { content?: { id?: string | number } } };
 const contentId = (context: Ctx) => String(context.extension?.content?.id ?? '');
@@ -28,11 +30,8 @@ async function getPageInfo(pageId: string): Promise<{ title: string; version?: n
 }
 const pageTitle = async (pageId: string) => (await getPageInfo(pageId))?.title ?? 'This page';
 
-// Records saved before the clinic data shape (2026-11-19) can't be read: treat them as not learned yet.
-const current = (l?: Learned) => !!l && l.rows.every((r) => !!r.entity && Array.isArray(r.letters));
-
-// Docs learned before the purpose was kept (before 3.6): fill it from the sample doc.
-const withPurpose = (l: Learned, doc: store.PageRecord['doc']): Learned => (l.purpose ? l : { ...l, purpose: learnedFor(doc).purpose });
+// Records saved before the placeholders (2 Dec) hold made-up values: treat them as not learned yet.
+const current = (l?: Learned) => !!l && l.fn.startsWith('{');
 
 // Finds or creates the app's record for a page.
 async function ensurePage(pageId: string) {
@@ -61,11 +60,8 @@ const resolver = new Resolver();
 
 resolver.define('getPageView', async ({ payload, context }): Promise<PageView> => {
   const rec = await ensurePage(pageOf(payload, context));
-  // Drafts saved before "Maybe Affected" (3.51) have no maybe list: fill it from the mock.
-  // ponytail: drafts saved before 3.53 lack `maybe` and each function's `data`; refresh them from the mock (P6 drafts come from the AI).
-  const fresh = rec.draft && draftFor(rec.title);
-  const draft = rec.draft && fresh ? { ...rec.draft, maybe: rec.draft.maybe ?? fresh.maybe, affected: rec.draft.affected.map((a) => ({ ...a, data: a.data ?? fresh.affected.find((f) => f.key === a.key)?.data ?? '' })) } : rec.draft;
-  return { ...rec, readyBy: rec.readyBy ?? BA, draft, learned: rec.learned && withPurpose(rec.learned, rec.doc), flags: await store.getFlags() };
+  const draft = rec.draft && { ...rec.draft, page: { ...rec.draft.page, title: PAGE } };
+  return { ...rec, title: PAGE, readyBy: rec.readyBy ?? BA, draft, learned: rec.learned, flags: await store.getFlags() };
 });
 
 resolver.define('readPage', async ({ payload, context }) => {
@@ -141,7 +137,7 @@ resolver.define('retryCheck', async ({ payload, context }) => {
   const flags = await store.getFlags();
   await wait(1500);
   if (flags.budgetUsed || flags.aiFails) return { ok: false };
-  await store.putPage({ ...rec, state: 'review', draft: rec.draft ?? draftFor(rec.title) });
+  await store.putPage({ ...rec, state: 'review', draft: rec.draft ?? draftFor() });
   return { ok: true };
 });
 
@@ -157,8 +153,8 @@ resolver.define('listDocs', async ({ context }) => {
   const states = new Map((await store.allPages()).map((p) => [p.pageId, p.state]));
   const notReq = await store.getNotReq();
   return results
-    .map((p) => ({ pageId: String(p.id), title: p.title, state: states.get(String(p.id)) ?? ('writing' as PageState), notReq: notReq.includes(String(p.id)) }))
-    .sort((a, b) => a.title.localeCompare(b.title));
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .map((p) => ({ pageId: String(p.id), title: PAGE, state: states.get(String(p.id)) ?? ('writing' as PageState), notReq: notReq.includes(String(p.id)) }));
 });
 
 resolver.define('getSpaceView', async (): Promise<SpaceView> => {
@@ -167,10 +163,10 @@ resolver.define('getSpaceView', async (): Promise<SpaceView> => {
   const notReq = await store.getNotReq();
   const pages = (await store.allPages()).filter((p) => !notReq.includes(p.pageId));
   const isLearned = (p: store.PageRecord) => p.state !== 'writing' && current(p.learned);
-  // Prototype: "Some docs are thin" makes Book appointment look like a doc that names no fields and no purpose.
+  // Prototype: "Some docs are thin" makes the third function's doc look like a doc that names no fields and no purpose.
   const asLearned = (p: store.PageRecord): Learned => {
     const l = p.learned as Learned;
-    if (!(flags.thinDocs && p.doc === 'book')) return withPurpose(l, p.doc);
+    if (!(flags.thinDocs && p.doc === 'book')) return l;
     const tables = [...new Set(l.rows.map((r) => r.entity))];
     const rows = tables.map((e) => {
       const of = l.rows.filter((r) => r.entity === e);
@@ -187,7 +183,8 @@ resolver.define('getSpaceView', async (): Promise<SpaceView> => {
     const ticket = l?.ticket ?? null;
     return {
       pageId: p.pageId,
-      title: p.title,
+      title: PAGE,
+      fn: l?.fn ?? null,
       state: p.state,
       learned: !!l,
       ticket,
@@ -200,12 +197,12 @@ resolver.define('getSpaceView', async (): Promise<SpaceView> => {
   });
   const matrix = buildMatrix(learned);
   // The AI's questions: on the gaps in the CRUD Check, then on each learned doc; each with what the BA did with it (none yet = New).
-  const questions = [...gapQuestionsFor(matrix.gaps), ...pages.filter(isLearned).flatMap((p) => questionsFor(p.pageId, p.title, p.doc))];
+  const questions = [...gapQuestionsFor(matrix.gaps), ...pages.filter(isLearned).flatMap((p) => questionsFor(p.pageId, p.doc))];
   return {
     sampleLoaded: (await store.getSampleLoaded()) || pages.some(isLearned), // ponytail: P6 checks for the real sample pages
     functions,
     matrix,
-    changeLog,
+    changeLog: changeLog.map((c) => ({ ...c, title: PAGE })),
     questions: questions.map((q) => ({ ...q, ...answers[q.id], status: answers[q.id]?.status ?? 'New' })),
     budget: await budget(flags),
     flags,
@@ -256,7 +253,7 @@ resolver.define('pretendEdit', async ({ payload }) => {
   if (!rec || rec.state === 'writing') return { ok: false };
   const flags = await store.getFlags();
   const state: PageState = flags.budgetUsed ? 'held' : flags.aiFails ? 'failed' : 'review';
-  await store.putPage({ ...rec, state, draft: draftFor(rec.title) });
+  await store.putPage({ ...rec, state, draft: draftFor() });
   return { ok: true };
 });
 
