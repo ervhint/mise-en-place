@@ -360,6 +360,7 @@ const App = () => {
     key: f.id,
     cells: [
       { key: 'Requirement Page', content: pageLink(f) },
+      { key: 'Function', content: <Text>{f.fn ?? f.title}</Text> },
       { key: 'Ready Version', content: <Text>{`Version ${f.readyVersion ?? '—'}`}</Text> },
       { key: 'Page History', content: link(`/wiki/spaces/${spaceKey}/history/${f.pageId}`, 'Page History') },
       { key: 'Jira Ticket', content: f.tickets.length ? ticketLinks(f.tickets) : <Lozenge appearance="removed">No Jira Ticket</Lozenge> },
@@ -666,8 +667,8 @@ const App = () => {
       empty: learnedFns.length === 0,
       emptyTitle: 'Nothing Traced Yet',
       intro: '',
-      head: ['Requirement Page', 'Ready Version', 'Page History', 'Jira Ticket', 'People on the Ticket', 'Changes Posted'],
-      widths: [22, 12, 14, 18, 22, 12],
+      head: ['Requirement Page', 'Function', 'Ready Version', 'Page History', 'Jira Ticket', 'People on the Ticket', 'Changes Posted'],
+      widths: [16, 20, 12, 12, 14, 14, 12],
       rows: traceRows,
     }),
     'CRUD Check': panel({
