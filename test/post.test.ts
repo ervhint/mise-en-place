@@ -85,6 +85,30 @@ describe('postDraft', () => {
   });
 });
 
+describe('postDraft with many tickets (T-6.4)', () => {
+  it('saves each batch of five, and past the time limit leaves the rest for Try Again, nothing twice', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => fn(`SHOP-${i + 10}`, `Fn ${i}`));
+    const r = rec();
+    r.draft = { ...draft, affected: many };
+    await store.putPage(r);
+    const keys = many.flatMap((a) => a.tickets);
+    const real = Date.now();
+    let calls = 0;
+    // after the first batch the clock jumps past the limit
+    vi.spyOn(Date, 'now').mockImplementation(() => (calls++ < 2 ? real : real + 60_000));
+    const res = (await post({ keys, told: many.map((a) => a.id), all: keys })) as { posted: string[]; failed: string[] };
+    vi.restoreAllMocks();
+    expect(res.posted).toEqual(keys.slice(0, 5));
+    expect(res.failed).toEqual(keys.slice(5));
+    expect((await store.getPage('p1'))?.draft?.posted).toEqual(keys.slice(0, 5)); // saved, so a lost answer loses nothing
+    jira.mockClear();
+    jira.mockResolvedValue(ok({}));
+    const again = (await post({ keys, told: many.map((a) => a.id), all: keys })) as { posted: string[]; failed: string[] };
+    expect(again.posted).toEqual(keys.slice(5));
+    expect(comments().length).toBe(7); // only the 7 left
+  });
+});
+
 describe('closeDraft', () => {
   it('Tell Nobody logs the decision and the matrix still takes in the edit; Decide Later changes nothing (T-6.6, T-6.7)', async () => {
     await store.putPage(rec());

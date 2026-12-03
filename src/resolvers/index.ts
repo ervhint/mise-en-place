@@ -16,6 +16,7 @@ import { notReqText, notReqTip, stateText, stateTip } from '../types';
 import type { Draft, FnRow, Learned, PageState, PageView, Person, SpaceView } from '../types';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const POST_MS = 15_000; // stop starting new comments after this, so the call ends before Forge's 25 s limit
 const TOO_LONG = 4 * 60_000; // a learn job or change check still waiting after this has failed (a job must end within 3 minutes, N-2)
 
 type Ctx = { extension?: { content?: { id?: string | number } } };
@@ -143,26 +144,36 @@ resolver.define('postDraft', async ({ payload, context }) => {
   const fns = [...d.affected, ...d.maybe].filter((a) => told.includes(a.id));
   const done = d.posted ?? [];
   const todo = keys.filter((k) => !done.includes(k));
-  const results = await Promise.all(
-    todo.map(async (key) => {
-      const a = fns.find((f) => f.tickets.includes(key));
-      if (!a) return { key, ok: false };
-      const body = buildComment({ draft, a, others: fns.filter((f) => f.id !== a.id), why, mentions: mentions.filter((p) => p.tickets.includes(key)), pageUrl });
-      try {
-        await addComment(key, body);
-        return { key, ok: true };
-      } catch (e) {
-        console.error('Posting a comment failed', e);
-        return { key, ok: false };
-      }
-    }),
-  );
-  const posted = results.filter((r) => r.ok).map((r) => r.key);
-  const failed = results.filter((r) => !r.ok).map((r) => r.key);
-  if (failed.length) {
+  // Five at a time, and each batch is saved at once, so a call Forge cuts off never loses what was already posted (AC-6.4).
+  // Past POST_MS the rest are left as failed: the screen answers "Posted on X of N" and Try Again carries on.
+  const started = Date.now();
+  const posted: string[] = [];
+  const failed: string[] = [];
+  for (let i = 0; i < todo.length; i += 5) {
+    const batch = todo.slice(i, i + 5);
+    if (Date.now() - started > POST_MS) {
+      failed.push(...batch);
+      continue;
+    }
+    const results = await Promise.all(
+      batch.map(async (key) => {
+        const a = fns.find((f) => f.tickets.includes(key));
+        if (!a) return { key, ok: false };
+        const body = buildComment({ draft, a, others: fns.filter((f) => f.id !== a.id), why, mentions: mentions.filter((p) => p.tickets.includes(key)), pageUrl });
+        try {
+          await addComment(key, body);
+          return { key, ok: true };
+        } catch (e) {
+          console.error('Posting a comment failed', e);
+          return { key, ok: false };
+        }
+      }),
+    );
+    posted.push(...results.filter((r) => r.ok).map((r) => r.key));
+    failed.push(...results.filter((r) => !r.ok).map((r) => r.key));
     await store.putPage({ ...rec, draft: { ...d, posted: [...done, ...posted] } });
-    return { posted, failed };
   }
+  if (failed.length) return { posted, failed };
   await logEntry(rec, who, 'Posted', all, why);
   await store.putPage(nextReady(rec, who));
   return { posted, failed };
