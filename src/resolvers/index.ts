@@ -1,13 +1,14 @@
 // The backend the screens call with invoke(). Real: pages, Learn with the AI (U3), the sample, the change check (U5). Still mock: posting.
 import Resolver from '@forge/resolver';
 import api, { assumeTrustedRoute, route } from '@forge/api';
-import { budgetLeft, cap } from '../ai';
+import { budgetLeft, cap, MODEL_NAME } from '../ai';
 import { aiJobs, startCheck } from '../checkEdit';
 import { getPageInfo, userName } from '../confluence';
 import { noticeEdit } from '../events';
 import { listProjects } from '../jira';
 import { SAMPLE } from '../sample';
 import { loadSample } from '../sampleLoad';
+import { readCost } from '../learnDoc';
 import { buildMatrix } from '../matrix';
 import { ticketPeople } from '../mock';
 import * as store from '../store';
@@ -64,6 +65,9 @@ resolver.define('readPage', async ({ payload, context }) => {
   await aiJobs.push({ body: { pageId: rec.pageId } });
   return { waiting: true };
 });
+
+// Is This Doc Ready?: the model, about what the reading costs, and this month's budget.
+resolver.define('readCost', async ({ payload, context }) => ({ model: MODEL_NAME, cost: await readCost(pageOf(payload, context)), ...(await budget()) }));
 
 resolver.define('getJob', async ({ payload, context }) => {
   const job = await store.getJob(pageOf(payload, context));

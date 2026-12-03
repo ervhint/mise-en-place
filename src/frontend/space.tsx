@@ -36,7 +36,7 @@ import ForgeReconciler, {
 import { invoke, view as bridgeView } from '@forge/bridge';
 import { stateText } from '../types';
 import type { AskedQuestion, Flags, FnRow, Letter, PageState, SpaceView } from '../types';
-import { AiTag, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken } from './ui';
+import { AiTag, budgetLine, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken } from './ui';
 import { PageWindow } from './window';
 
 const narrow = xcss({ maxWidth: '320px' });
@@ -737,7 +737,7 @@ const App = () => {
             for each Jira ticket. Nobody is told until you post it.
           </Text>
           <Stack space="space.075">
-            <Text>{`AI used on this site this month: $${budget.used.toFixed(2)} of $${budget.cap.toFixed(2)}`}</Text>
+            <Text>{budgetLine(budget)}</Text>
             <Box xcss={narrow}>
               <ProgressBar value={Math.min(1, budget.used / budget.cap)} ariaLabel="AI budget used" />
             </Box>

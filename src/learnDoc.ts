@@ -1,5 +1,5 @@
 // U3: the queue worker that learns one doc with the AI. The screen put a job on the queue (readPage) and asks for it (getJob).
-import { askAI, BudgetUsedUp } from './ai';
+import { askAI, BudgetUsedUp, estimate } from './ai';
 import { getPageBody, ticketsIn } from './confluence';
 import { buildMatrix } from './matrix';
 import * as store from './store';
@@ -168,6 +168,15 @@ Already asked: ${JSON.stringify(earlier.map((q) => q.text))}` },
   return found
     .filter((q) => q.text?.trim() && todo.some((g) => g.table === q.table && g.letter === q.letter))
     .map((q) => ({ text: q.text!.trim(), table: q.table, letter: q.letter as Letter }));
+}
+
+// About what reading this doc costs, before reading it: what is sent is known, the answer's length is a guess.
+export async function readCost(pageId: string) {
+  const page = await getPageBody(pageId);
+  const memory = await projectMemory(page.spaceId, pageId);
+  const sent = SYSTEM.length + JSON.stringify(saveFunctions).length + JSON.stringify(memory).length + page.body.length + 3000; // +3000: the gap question call
+  // ponytail: the answer's length is guessed from the doc's length; tune it from real readings if estimates drift
+  return estimate(sent, 300 + page.body.length / 30);
 }
 
 export async function learn(pageId: string): Promise<store.Job> {

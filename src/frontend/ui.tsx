@@ -108,6 +108,9 @@ export function StateTag({ state }: { state: PageState }) {
   return <Lozenge appearance={stateLook[state]}>{stateText[state]}</Lozenge>;
 }
 
+// "AI used on this site this month: $1.20 of $3.00": the app page and Is This Doc Ready?
+export const budgetLine = (b: { used: number; cap: number }) => `AI used on this site this month: $${b.used.toFixed(2)} of $${b.cap.toFixed(2)}`;
+
 // The one "AI budget used up" text, everywhere it shows.
 export const budgetText =
   "This site has used its AI budget for this month. Until next month the app can't read docs or check edits. Edits are kept and checked later. What the app has learned and the comments already posted still work.";

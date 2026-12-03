@@ -183,3 +183,16 @@ describe('Mark as Ready when the budget is used up (AC-3.7)', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('Is This Doc Ready?: the model and about what the reading costs', () => {
+  it('names the model, a price that grows with the doc, and this month\'s budget, without calling the AI', async () => {
+    confluence('<p>Short</p>');
+    const short = (await call('readCost', { pageId: 'p1' })) as { model: string; cost: number; used: number; cap: number };
+    confluence(`<p>${'Long doc. '.repeat(2000)}</p>`);
+    const long = (await call('readCost', { pageId: 'p1' })) as { cost: number };
+    expect(short).toMatchObject({ model: 'Claude Opus 5.5', used: 0, cap: 3 });
+    expect(short.cost).toBeGreaterThan(0);
+    expect(long.cost).toBeGreaterThan(short.cost);
+    expect(chat).not.toHaveBeenCalled();
+  });
+});

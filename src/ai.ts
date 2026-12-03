@@ -8,11 +8,18 @@ declare const process: { env: Record<string, string | undefined> }; // Forge's N
 
 // Forge LLM prices in $ per million tokens in / out, checked 2 Dec 2026 (pricing page of 17 Nov).
 export const MODEL = 'claude-opus-5-5'; // T-3.9: the most complete reader, $0.014 a reading (PLAN §5)
+export const MODEL_NAME = 'Claude Opus 5.5'; // the name the BA sees
 const PRICE: Record<string, [number, number]> = { 'claude-haiku-5-5': [0.5, 2.5], 'claude-sonnet-5-5': [2, 10], 'claude-opus-5-5': [4, 20] };
 
 // The cap per site per month: a Forge variable per environment ($15 development, $3 production). Unset = the judge's $3.
 export const cap = () => Number(process.env.AI_CAP_USD || 3);
 export const budgetLeft = async () => (await getSpend()) < cap();
+
+// A rough price before a call, at about 4 characters a token.
+export const estimate = (inChars: number, outTokens: number) => {
+  const [i, o] = PRICE[MODEL];
+  return ((inChars / 4) * i + outTokens * o) / 1e6;
+};
 
 export class BudgetUsedUp extends Error {}
 

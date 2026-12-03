@@ -1,9 +1,9 @@
 // S-02 Ready Check and S-03 What the App Learned, inside the window under the page title.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Button, DynamicTable, Heading, Inline, Label, Select, Spinner, Stack, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { Learned, Letter, PageView } from '../types';
-import { AiTag, budgetText, Buttons, Muted, Notice, tableEnd, verb, waitBox } from './ui';
+import { AiTag, budgetLine, budgetText, Buttons, Muted, Notice, tableEnd, verb, waitBox } from './ui';
 
 type Step = 'ask' | 'reading' | 'learned' | 'saved' | 'budget' | 'ai' | 'none';
 const letterOptions =(['C', 'R', 'U', 'D'] as Letter[]).map((l) => ({ label: verb[l], value: l }));
@@ -18,6 +18,12 @@ export function Learn({ view, onClose }: { view: PageView; onClose: () => void }
   const [step, setStep] = useState<Step>(view.budgetUsed ? 'budget' : 'ask');
   const [fns, setFns] = useState<Learned[] | null>(null);
   const [saving, setSaving] = useState(false);
+  const [cost, setCost] = useState<{ model: string; cost: number; used: number; cap: number } | null>(null);
+
+  // The model and about what the reading costs; the window works without it if the estimate fails.
+  useEffect(() => {
+    invoke('readCost', { pageId: view.pageId }).then((c) => setCost(c as typeof cost), () => {});
+  }, [view.pageId]);
 
   // The AI reads on a queue: ask for the job every 3 seconds until it is done or failed.
   const read = async () => {
@@ -54,6 +60,12 @@ export function Learn({ view, onClose }: { view: PageView; onClose: () => void }
           <Text>
             {`When you say yes, the app reads "${view.title}" with AI. It learns each function and the data it creates, reads, updates or deletes. You check the result before anything is saved.`}
           </Text>
+          {cost && (
+            <Stack space="space.050">
+              <Muted>{`Model: ${cost.model}. This reading costs about ${cost.cost < 0.01 ? 'less than $0.01' : `$${cost.cost.toFixed(2)}`}.`}</Muted>
+              <Muted>{budgetLine(cost)}</Muted>
+            </Stack>
+          )}
           <Text weight="semibold">After that, the app watches this doc. Nobody is told until you post it.</Text>
         </Stack>
         <Buttons>
