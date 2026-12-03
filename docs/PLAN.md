@@ -179,7 +179,7 @@ The sample has one function per doc, one ticket per function, and a demo change 
 | A. Setup | U0 | `npm test` and GitHub Actions are green |
 | B. Real pages and tickets | U1, U2 | Load Sample Data makes the linked pages and tickets. Editing a ready page turns it into "Change to Review" with the real versions |
 | C. Learn with the AI | U3, U4 | Mark the sample docs ready: the AI learns them, and the matrix, dictionary, function list, CRUD Check and questions are real |
-| D. Find, Review, Tell | U5, U6, U9 | Make the sample's demo change: See the Change finds the function nobody linked, Post puts one comment on each ticket in Jira, and the AI checks the open questions against the change |
+| D. Find, Review, Tell | U5, U6, U9 | Make the sample's demo change: See the Change finds the function nobody linked, Post puts one comment on each ticket in Jira, and the AI checks the open questions against the change and against each new doc it learns |
 | E. Ready for a judge | U7 | Get Started on an empty space, nothing pretend anywhere. **Checkpoint: the golden path works end to end** |
 | F. After the core (Should) | U8 (~~U10~~ cut 2 Dec) | The Rovo agent |
 | G. Only if time (Could) | ~~U11, U12~~ cut 2 Dec | — |
@@ -195,7 +195,7 @@ The sample has one function per doc, one ticket per function, and a demo change 
 | 5 | U4 The AI's questions at Learn | Mon 7 Dec | Sonnet 5.5 · medium |
 | 6 | U5 Check the change with the AI | Tue 8 – Wed 9 Dec | Opus 5.5 · medium |
 | 7 | U6 Post to Jira, and the matrix follows | Thu 10 – Fri 11 Dec | Sonnet 5.5 · medium |
-| 8 | U9 Questions follow the changes | Sat 12 Dec | Sonnet 5.5 · medium |
+| 8 | U9 Questions follow the docs and the changes | Sat 12 Dec | Opus 5.5 · medium (changes the AI's prompts at Learn and at the change check, like U3 and U5; was Sonnet until 3 Dec) |
 | 9 | U7 Ready for a judge | Sun 13 Dec | Opus 5.5 · medium (browser checks) |
 | 10 | U8 Ask It First (Rovo agent) | Mon 14 Dec, only if U7 is accepted | Sonnet 5.5 · medium |
 | — | The install link on a second site (§6 Q14) and the big sample set (For P7, below) | Tue 15 Dec | Opus 5.5 · medium (browser checks) |
@@ -333,12 +333,13 @@ Acceptance (Given/When/Then):
 - AC-8.4 Given a site without Rovo, then the rest of the app works the same.
 Tests: T-8.1 (e2e), T-8.2 (e2e), T-8.3 (unit), T-8.4 (review)
 
-### U9 — Questions follow the changes  (Must · built after U6, before U7)
-Covers: US-51 (the rest)      Screens: S-05 Questions From the AI, S-06      Depends on: U4, U6      Est: 2h
+### U9 — Questions follow the docs and the changes  (Must · built after U6, before U7)
+Covers: US-51 (the rest)      Screens: S-05 Questions From the AI, S-06      Depends on: U4, U6      Est: 3h
 Acceptance (Given/When/Then):
 - AC-9.1 Given a decided change, when the AI checks it, then it also checks the open questions: a question the change answers, or a gap it fills, is shown as such (drawn for Laras first), and new questions the change raises go to New.
 - AC-9.2 Given a question in Waiting for the Client, then "waiting for the client" shows on the affected tickets, the way Laras picks when this unit starts (§6 Q12).
-Tests: T-9.1 (e2e), T-9.2 (e2e)
+- AC-9.3 (added 3 Dec) Given open questions in this space (New or Waiting for the Client), when the AI learns another doc, then the same reading also checks them: a question the doc answers, or a gap it fills, moves to Closed and says which doc answered it, shown the same way as AC-9.1. Nothing is deleted (the 21 Nov rule: nothing disappears), and the BA can move it back. No extra AI call.
+Tests: T-9.1 (e2e), T-9.2 (e2e), T-9.3 (unit + e2e)
 
 ### U10 — The Old Thing: places that still say it  (Should · cut 2 Dec: Won't)
 Covers: US-52      Screens: S-04 (a new part, drawn first)      Depends on: U5      Est: 3h
@@ -426,6 +427,7 @@ Should: US-50 → U8; US-52 → U10 (cut 2 Dec). Could: US-53 → U11, US-54 →
 | 2026-12-02 | G5 passed again: the build plan and the test plan match the prototype 3.87.0; P6 goes on with U1 | Laras: "i have approve all of them" |
 | 2026-12-02 | T-3.9 (AC-3.9): Haiku 5.5, Sonnet 5.5 and Opus 5.5 each read the 5 sample docs once. Cost per reading: Haiku $0.0015, Sonnet $0.006, Opus $0.014. All three linked "patient mobile" to Phone number and kept the tickets right. Opus was the most complete (Book appointment creates and reads Date and time; Cancel appointment reads Date and time) and copied the doc's words exactly ("patient mobile"); Sonnet missed one or two reads; Haiku missed more. Golden path (5 readings + 1 check) costs well under N-3's $0.50 on any of them. Laras picked Opus 5.5 for learning (§6 Q3): readings happen once per doc, so quality matters more than the extra cent | Run on the developer site through a temporary web trigger, removed after; Laras: "opus is too pricey but fit my needed", Claude recommended Opus 
 | 2026-12-02 | T-5.7 (AC-5.7, N-3): a change check (two AI calls, Opus 5.5) costs about $0.05 (3 checks on Register patient: $0.14). Golden path: 5 readings × $0.014 + 1 check ≈ $0.12, under $0.50 | Measured on the developer site with the sample's demo change (7.14.0–7.16.0) |
+| 2026-12-03 | U9 also checks the open questions when a new doc is learned (AC-9.3): a question the doc answers moves to Closed and names the doc; nothing deleted, no extra AI call. U9 is 3h now (still Sat 12 Dec) and built on Opus 5.5 · medium, since it changes the AI's prompts (workflow V18 §9: Opus for judgment; U3 and U5 were Opus) | Laras, testing U4 on her own Stock Management space: questions pile up and "some of them might be answered" by later docs; "i think yes, and the model to do it should change as well" |
 
 ## 6. Open questions
 

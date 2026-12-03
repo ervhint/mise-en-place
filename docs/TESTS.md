@@ -83,6 +83,7 @@
 | T-8.4 | AC-8.4 | review | the core's code | nothing in the core calls Rovo | ⏭ | |
 | T-9.1 | AC-9.1, US-51 | e2e | a change that answers an open question; decide it | shown as answered by the change; new questions in New | ⏭ | |
 | T-9.2 | AC-9.2, US-51 | e2e | a question in Waiting for the Client; post a change on its ticket | "waiting for the client" shows the way Laras picked | ⏭ | |
+| T-9.3 | AC-9.3, US-51 | unit + e2e | unit: an open question and a made-up doc that answers it (mock AI answer); a Closed question too. e2e: learn a doc that answers an open question | the answered question moves to Closed and names the doc; nothing is deleted; Closed questions are left as they are; the reading makes no extra AI call | ⏭ | |
 | T-10.1 | AC-10.1, US-52 | e2e | the golden path's change | the places in other ready docs that still say the old thing, with links and fixes | — | cut 2 Dec (PLAN §4) |
 | T-10.2 | AC-10.2 | review | the extra cost | written in PLAN §5 | — | cut 2 Dec (PLAN §4) |
 | T-11.1 | AC-11.1, US-53 | e2e | Apply on a one-sentence fix | a new page version with the fix | — | cut 2 Dec (PLAN §4) |
