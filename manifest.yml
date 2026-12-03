@@ -32,7 +32,32 @@ modules:
     - key: ai-jobs-consumer
       queue: ai-jobs
       function: ai-worker
+  rovo:agent:
+    - key: mise-en-place-agent
+      name: Mise en Place
+      description: Answers from what Mise en Place learned from your requirement docs, its Change Log and the questions waiting for the client.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - Does the latest change touch my function?
+        - Which functions use this field?
+        - What is still waiting for the client?
+      actions:
+        - read-project
+  action:
+    - key: read-project
+      name: Read the Project
+      function: agent-read
+      actionVerb: GET
+      description: "Reads the projects (Confluence spaces) the person can see: each ready doc with its link and who marked it ready, its functions, tickets and data with C/R/U/D letters, the Change Log and the questions waiting for the client."
+      inputs:
+        space:
+          title: Space
+          type: string
+          required: false
+          description: The space key or space name the person names in the question, if any.
   function:
+    - key: agent-read
+      handler: index.readProject
     - key: ai-worker
       handler: index.worker
       timeoutSeconds: 300
@@ -47,12 +72,15 @@ resources:
     path: src/frontend/space.tsx
   - key: byline
     path: src/frontend/byline.tsx
+  - key: agent-prompt
+    path: src/rovo
 permissions:
   scopes:
     - storage:app
     - read:page:confluence
     - read:user:confluence
     - read:confluence-content.summary
+    - read:space:confluence
     - write:page:confluence
     - read:jira-work
     - write:jira-work
