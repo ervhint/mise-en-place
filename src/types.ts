@@ -67,6 +67,9 @@ export type Draft = {
   people: Person[];
   reviewer: string;
   posted?: string[]; // tickets already posted after a partial post
+  answered?: Found[]; // open questions the change answers (U9): closed when the BA decides
+  questions?: string[]; // new questions the change raises (U9): in New when the BA decides
+  waiting?: Record<string, string[]>; // questions waiting for the client, by the doc that asked (AC-9.2); read each time, never stored
 };
 
 export type PageView = {
@@ -113,7 +116,10 @@ export type ChangeEntry = {
 // `letter` is the missing C/R/U/D the gap question is about; `at` is when the AI asked it; `spaceId` keeps it in its project (US-25).
 export type Question = { id: string; spaceId: string; pageId: string; doc: string; text: string; table?: string; letter?: Letter; at: string };
 // What the BA did with a question. A question with no Answer is New; nothing is ever deleted.
-export type Answer = { status: 'Waiting' | 'Answered' | 'Comes in a Later Doc' | 'Not Needed'; askedAt?: string; closedAt?: string; answer?: string };
+// `by` = the doc (or the decided change to it) whose words the AI found the answer in (U9); `answer` is then the AI's line.
+export type Answer = { status: 'Waiting' | 'Answered' | 'Comes in a Later Doc' | 'Not Needed'; askedAt?: string; closedAt?: string; answer?: string; by?: { pageId: string; title: string; version?: number } };
+// What the AI says a doc answers: an open question's id and the answer, in its own words (U9).
+export type Found = { id: string; answer: string };
 export type AskedQuestion = Question & Omit<Partial<Answer>, 'status'> & { status: 'New' | Answer['status'] };
 
 // One row per learned function, or one per doc not learned yet (fn null).

@@ -5,11 +5,11 @@ import { budgetLeft, cap, MODEL_NAME } from '../ai';
 import { aiJobs, startCheck } from '../checkEdit';
 import { getPageInfo, userName } from '../confluence';
 import { noticeEdit } from '../events';
-import { buildComment } from '../comment';
+import { buildComment, docOf } from '../comment';
 import { addComment, assigneesOf, listProjects, peopleOn } from '../jira';
 import { SAMPLE } from '../sample';
 import { loadSample } from '../sampleLoad';
-import { readCost } from '../learnDoc';
+import { addQuestions, closeAnswered, readCost } from '../learnDoc';
 import { buildMatrix } from '../matrix';
 import * as store from '../store';
 import { notReqText, notReqTip, stateText, stateTip } from '../types';
@@ -59,7 +59,7 @@ resolver.define('getPageView', async ({ payload, context }): Promise<PageView> =
   if (rec.draft) {
     const d = rec.draft;
     const keys = [...new Set([...d.affected, ...d.maybe].flatMap((a) => a.tickets))];
-    rec = { ...rec, draft: { ...d, people: await peopleOn(keys).catch(() => []), reviewer: await userName((context as { accountId?: string }).accountId) } };
+    rec = { ...rec, draft: { ...d, people: await peopleOn(keys).catch(() => []), reviewer: await userName((context as { accountId?: string }).accountId), waiting: await waitingFor(rec.spaceId) } };
   }
   return { ...rec, budgetUsed: !(await budgetLeft()) };
 });
@@ -90,14 +90,20 @@ resolver.define('saveLearned', async ({ payload, context }) => {
   const readyBy = await userName((context as { accountId?: string }).accountId);
   const fns = (payload as { fns: Learned[] }).fns;
   await store.putPage({ ...rec, state: 'ready', fns, readyVersion, readyBy, readyAt: new Date().toISOString() });
-  // The questions the AI wrote while reading appear in New once the BA saves (AC-4.1); each under its own key (N-9).
-  for (const q of job?.questions ?? []) {
-    const gap = !!q.table;
-    await store.putQuestion({ ...q, id: crypto.randomUUID(), spaceId: rec.spaceId ?? '', pageId: gap ? '' : rec.pageId, doc: gap ? 'CRUD Check' : rec.title, at: new Date().toISOString() });
-  }
+  // The questions the AI wrote while reading appear in New once the BA saves (AC-4.1).
+  await addQuestions(job?.questions, rec);
+  await closeAnswered(job?.answered, { pageId: rec.pageId, title: rec.title, version: readyVersion }); // AC-9.3
   await store.deleteJob(rec.pageId);
   return { ok: true };
 });
+
+// The questions still waiting for the client in this space, by the doc that asked them (AC-9.2): each ticket's comment names its doc's.
+async function waitingFor(spaceId = '') {
+  const answers = await store.getAnswers();
+  const out: Record<string, string[]> = {};
+  for (const q of await store.allQuestions()) if (q.spaceId === spaceId && q.pageId && answers[q.id]?.status === 'Waiting') (out[q.pageId] ??= []).push(q.text);
+  return out;
+}
 
 // A decided draft (Post or Tell Nobody): the doc is now what the edited version says (AC-5.6, US-13), so the matrix follows it;
 // the edited version becomes the ready version, set by whoever decided.
@@ -113,6 +119,16 @@ const nextReady = (rec: store.PageRecord, who: string): store.PageRecord => ({
   readyBy: who,
   readyAt: new Date().toISOString(),
 });
+
+// A decided draft (Post or Tell Nobody): the Change Log row, the doc's new ready version, and the questions the change
+// answered or raised (AC-9.1: they move only now, when the BA decides).
+const decide = async (rec: store.PageRecord, who: string, outcome: 'Posted' | 'Nobody Told', tickets: string[], why: string) => {
+  const d = rec.draft!;
+  await logEntry(rec, who, outcome, tickets, why);
+  await store.putPage(nextReady(rec, who));
+  await addQuestions(d.questions?.map((text) => ({ text })), { ...rec, title: d.page.title });
+  await closeAnswered(d.answered, { pageId: rec.pageId, title: d.page.title, version: d.page.toVersion });
+};
 
 // The change log entry for a decided draft (what changed, why, who decided, who was told).
 const logEntry = (rec: store.PageRecord, who: string, outcome: 'Posted' | 'Nobody Told', tickets: string[], why: string) => {
@@ -141,6 +157,7 @@ resolver.define('postDraft', async ({ payload, context }) => {
   if (!d) return { posted: [], failed: keys };
   const who = await userName((context as { accountId?: string }).accountId);
   const draft = { ...d, reviewer: who };
+  const waiting = await waitingFor(rec.spaceId);
   const fns = [...d.affected, ...d.maybe].filter((a) => told.includes(a.id));
   const done = d.posted ?? [];
   const todo = keys.filter((k) => !done.includes(k));
@@ -159,7 +176,7 @@ resolver.define('postDraft', async ({ payload, context }) => {
       batch.map(async (key) => {
         const a = fns.find((f) => f.tickets.includes(key));
         if (!a) return { key, ok: false };
-        const body = buildComment({ draft, a, others: fns.filter((f) => f.id !== a.id), why, mentions: mentions.filter((p) => p.tickets.includes(key)), pageUrl });
+        const body = buildComment({ draft, a, others: fns.filter((f) => f.id !== a.id), why, mentions: mentions.filter((p) => p.tickets.includes(key)), pageUrl, waiting: waiting[docOf(a)] });
         try {
           await addComment(key, body);
           return { key, ok: true };
@@ -174,8 +191,7 @@ resolver.define('postDraft', async ({ payload, context }) => {
     await store.putPage({ ...rec, draft: { ...d, posted: [...done, ...posted] } });
   }
   if (failed.length) return { posted, failed };
-  await logEntry(rec, who, 'Posted', all, why);
-  await store.putPage(nextReady(rec, who));
+  await decide(rec, who, 'Posted', all, why);
   return { posted, failed };
 });
 
@@ -184,8 +200,7 @@ resolver.define('closeDraft', async ({ payload, context }) => {
   const rec = await ensurePage(pageOf(payload, context));
   if (outcome === 'closed' && rec.draft) {
     const who = await userName((context as { accountId?: string }).accountId);
-    await logEntry(rec, who, 'Nobody Told', [], '');
-    await store.putPage(nextReady(rec, who));
+    await decide(rec, who, 'Nobody Told', [], '');
   }
   return { ok: true };
 });

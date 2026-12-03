@@ -23,7 +23,7 @@ import {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { Affected, Draft, PageView, Person } from '../types';
-import { buildComment, detailName, fnName } from '../comment';
+import { buildComment, detailName, docOf, fnName } from '../comment';
 import { AiTag, Buttons, KindTag, LetterTag, LinkButton, Muted, Notice, sources, sunken, tableEnd, verb, waitBox } from './ui';
 import type { Source } from './ui';
 
@@ -70,7 +70,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   const tickedPeople = people.filter((p) => mentioned.includes(p.accountId));
   const mentionsFor = (a: Affected) => tickedPeople.filter((p) => p.tickets.some((t) => a.tickets.includes(t)));
   // The preview is the real comment (AC-6.3): the same buildComment the post uses.
-  const commentFor = (a: Affected) => buildComment({ draft, a, others: told.filter((o) => o.id !== a.id), why, mentions: mentionsFor(a), pageUrl }) as unknown as Doc;
+  const commentFor = (a: Affected) => buildComment({ draft, a, others: told.filter((o) => o.id !== a.id), why, mentions: mentionsFor(a), pageUrl, waiting: draft.waiting?.[docOf(a)] }) as unknown as Doc;
   const tagged = tickedPeople.map((p) => p.name);
   const person = (p: Person) => (
     <Checkbox

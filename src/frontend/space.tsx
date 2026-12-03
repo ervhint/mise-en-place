@@ -637,7 +637,7 @@ const App = () => {
           {qSection('Closed', qs.filter((x) => x.status !== 'New' && x.status !== 'Waiting'), ['Question', 'From the Doc', 'Outcome', 'Answer', 'Closed On', ''], [34, 16, 12, 14, 12, 12], (x) => [
             <Text>{x.text}</Text>,
             docLink(x),
-            <Text>{x.status}</Text>,
+            <Text>{x.by ? 'Answered by a Doc' : x.status}</Text>,
             x.status === 'Answered' ? <LinkButton onClick={() => setSeeing(x)}>See the Answer</LinkButton> : <Muted>—</Muted>,
             <Text>{day(x.closedAt)}</Text>,
             <Button isDisabled={busy} onClick={() => call('answerQuestion', { id: x.id, action: 'Move Back' })}>Move Back</Button>,
@@ -790,15 +790,28 @@ const App = () => {
         {seeing && (
           <Modal onClose={() => setSeeing(null)}>
             <ModalHeader>
-              <ModalTitle>The Client's Answer</ModalTitle>
+              <ModalTitle>{seeing.by ? 'Answered by a Doc' : "The Client's Answer"}</ModalTitle>
               <Pressable xcss={closeIcon} onClick={() => setSeeing(null)}><Icon glyph="cross" label="Close" /></Pressable>
             </ModalHeader>
             <ModalBody>
               <Box xcss={bottomSpace}>
                 <Stack space="space.400">
                   <Stack space="space.050"><FieldTitle>Question</FieldTitle><Text>{seeing.text}</Text></Stack>
-                  <Stack space="space.050"><FieldTitle>Client's Answer</FieldTitle><Text>{seeing.answer}</Text></Stack>
-                  <Muted>{seeing.askedAt ? `Asked on ${day(seeing.askedAt)}, answered on ${day(seeing.closedAt)}.` : `Answered on ${day(seeing.closedAt)}.`}</Muted>
+                  {seeing.by ? (
+                    <>
+                      <Stack space="space.050">
+                        <Inline space="space.100" alignBlock="center"><FieldTitle>Answer</FieldTitle><AiTag>Written by the AI</AiTag></Inline>
+                        <Text>{seeing.answer}</Text>
+                      </Stack>
+                      <Stack space="space.050"><FieldTitle>Answered in</FieldTitle>{link(`/wiki/pages/viewpage.action?pageId=${seeing.by.pageId}`, seeing.by.title)}</Stack>
+                      <Muted>{`Found on ${day(seeing.closedAt)}.`}</Muted>
+                    </>
+                  ) : (
+                    <>
+                      <Stack space="space.050"><FieldTitle>Client's Answer</FieldTitle><Text>{seeing.answer}</Text></Stack>
+                      <Muted>{seeing.askedAt ? `Asked on ${day(seeing.askedAt)}, answered on ${day(seeing.closedAt)}.` : `Answered on ${day(seeing.closedAt)}.`}</Muted>
+                    </>
+                  )}
                   <Buttons>
                     <Button appearance="primary" onClick={() => setSeeing(null)}>Close</Button>
                   </Buttons>

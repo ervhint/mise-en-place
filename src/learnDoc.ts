@@ -3,9 +3,66 @@ import { askAI, BudgetUsedUp, estimate } from './ai';
 import { getPageBody, ticketsIn } from './confluence';
 import { buildMatrix } from './matrix';
 import * as store from './store';
-import type { Learned, Letter, Question } from './types';
+import type { Answer, Found, Learned, Letter, Question } from './types';
 
 export const LETTERS: Letter[] = ['C', 'R', 'U', 'D'];
+
+// U9: the open questions this doc (or change) answers, or whose gap it fills. Shared by the reading and the change check.
+export const answered = {
+  type: 'array',
+  description: 'The open questions this doc answers, or whose gap it fills. Empty when it answers none',
+  items: {
+    type: 'object',
+    properties: {
+      id: { type: 'string', description: 'The question id, exactly as listed in "Open questions"' },
+      answer: { type: 'string', description: 'The answer, as the doc gives it, in one sentence' },
+    },
+    required: ['id', 'answer'],
+  },
+};
+export const ANSWER_RULE = 'Check the open questions too: when the doc answers one, or now does what a gap question asks about, put it in answered with its id and the answer in one sentence. Answer only from what the doc says.';
+
+// This space's questions for the AI, each sent once: the open ones (New or Waiting for the Client) with their ids, so it can
+// say which a doc answers, and the closed ones as text, so it never asks them again. `earlier` is every one of them.
+export async function questionMemory(spaceId: string) {
+  const answers = await store.getAnswers();
+  const earlier = (await store.allQuestions()).filter((q) => q.spaceId === spaceId);
+  const isOpen = (q: Question) => !answers[q.id] || answers[q.id].status === 'Waiting';
+  const open = earlier.filter(isOpen).map((q) => ({ id: q.id, text: q.text, ...(q.table ? { table: q.table, missing: q.letter } : { doc: q.doc }) }));
+  const closed = earlier.filter((q) => !isOpen(q)).map((q) => q.text);
+  return { earlier, open, prompt: `Open questions: ${JSON.stringify(open)}\n\nAlready asked and closed: ${JSON.stringify(closed)}` };
+}
+
+// The AI's answers, kept to the open questions it was given, once each.
+export const keepAnswered = (found: unknown, open: { id: string }[]): Found[] =>
+  (Array.isArray(found) ? (found as Partial<Found>[]) : [])
+    .map((a) => ({ id: String(a.id ?? ''), answer: String(a.answer ?? '').trim() }))
+    .filter((a, i, all) => a.answer && open.some((q) => q.id === a.id) && all.findIndex((x) => x.id === a.id) === i);
+
+// The AI's new questions, without one already asked in this space (in any letters) or one it wrote twice.
+export const notAskedBefore = (texts: unknown, earlier: Question[]) => {
+  const asked = earlier.map((q) => q.text.toLowerCase());
+  return (Array.isArray(texts) ? texts : [])
+    .map((t) => String(t).trim())
+    .filter((t, i, all) => t && !asked.includes(t.toLowerCase()) && all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i);
+};
+
+// Adds the AI's new questions to New, each under its own key (N-9): a doc's own, or a CRUD Check gap's.
+export async function addQuestions(qs: store.NewQuestion[] = [], page: { spaceId?: string; pageId: string; title: string }) {
+  for (const q of qs) {
+    const gap = !!q.table;
+    await store.putQuestion({ ...q, id: crypto.randomUUID(), spaceId: page.spaceId ?? '', pageId: gap ? '' : page.pageId, doc: gap ? 'CRUD Check' : page.title, at: new Date().toISOString() });
+  }
+}
+
+// Closes the questions a doc answered (AC-9.1, AC-9.3), unless the BA closed one in the meantime. Nothing is deleted; Move Back undoes it.
+export async function closeAnswered(found: Found[] = [], by: NonNullable<Answer['by']>) {
+  for (const f of found) {
+    const was = await store.getAnswer(f.id);
+    if (was && was.status !== 'Waiting') continue;
+    await store.putAnswer(f.id, { ...was, status: 'Answered', answer: f.answer, closedAt: new Date().toISOString(), by });
+  }
+}
 
 // The AI answers through this tool, so the answer always has this shape.
 export const saveFunctions = {
@@ -46,6 +103,7 @@ export const saveFunctions = {
           items: { type: 'string' },
           description: 'What the doc leaves open that a business analyst would ask the client. Never one already asked. Empty when nothing is open',
         },
+        answered,
       },
       required: ['functions'],
     },
@@ -58,7 +116,8 @@ Read any layout: prose, user stories, steps, tables, templates. Use only what th
 The project memory lists the tables and fields already known from this project's other docs. When this doc names the same table or field with other words, use the known name and put the name this doc uses, copied word for word, in otherName. otherName is only ever a name for the field, never a description of it.
 When the doc names a table but no fields, give one row for the table with an empty field.
 Give each function the page's Jira keys that are about it; a key can belong to several functions. Use only keys from the list given.
-Also write the questions this doc leaves open, as a business analyst would ask the client, knowing the whole project. Do not repeat a question in "Already asked". Ask nothing when nothing is open.
+Also write the questions this doc leaves open, as a business analyst would ask the client, knowing the whole project. Never ask again a question in "Open questions" or "Already asked and closed". Ask nothing when nothing is open.
+${ANSWER_RULE}
 Answer with the save_functions tool.`;
 
 // A second, small call: which gaps in the CRUD Check are worth a question.
@@ -174,7 +233,8 @@ Already asked: ${JSON.stringify(earlier.map((q) => q.text))}` },
 export async function readCost(pageId: string) {
   const page = await getPageBody(pageId);
   const memory = await projectMemory(page.spaceId, pageId);
-  const sent = SYSTEM.length + JSON.stringify(saveFunctions).length + JSON.stringify(memory).length + page.body.length + 3000; // +3000: the gap question call
+  const { prompt } = await questionMemory(page.spaceId);
+  const sent = SYSTEM.length + JSON.stringify(saveFunctions).length + JSON.stringify(memory).length + prompt.length + page.body.length + 3000; // +3000: the gap question call
   // ponytail: the answer's length is guessed from the doc's length; tune it from real readings if estimates drift
   return estimate(sent, 300 + page.body.length / 30);
 }
@@ -185,34 +245,30 @@ export async function learn(pageId: string): Promise<store.Job> {
     const page = await getPageBody(pageId);
     const tickets = ticketsIn(page.body);
     const memory = await projectMemory(page.spaceId, pageId);
-    const earlier = (await store.allQuestions()).filter((q) => q.spaceId === page.spaceId);
+    const { earlier, open, prompt } = await questionMemory(page.spaceId);
     const res = await askAI({
       messages: [
         { role: 'system', content: SYSTEM },
         {
           role: 'user',
-          content: `Project memory:\n${JSON.stringify(memory)}\n\nAlready asked: ${JSON.stringify(earlier.map((q) => q.text))}\n\nJira keys on this page: ${tickets.join(', ') || 'none'}\n\nThe doc "${page.title}" (Confluence storage format):\n${page.body}`,
+          content: `Project memory:\n${JSON.stringify(memory)}\n\n${prompt}\n\nJira keys on this page: ${tickets.join(', ') || 'none'}\n\nThe doc "${page.title}" (Confluence storage format):\n${page.body}`,
         },
       ],
       tools: [saveFunctions],
       tool_choice: { type: 'function', function: { name: 'save_functions' } },
       max_completion_tokens: 16000,
     });
-    const found = args(res) as { functions?: AiFn[]; questions?: string[] } | undefined;
+    const found = args(res) as { functions?: AiFn[]; questions?: string[]; answered?: unknown } | undefined;
     const fns = clean(found?.functions ?? [], tickets);
     if (!fns.length) return { status: 'failed', error: 'none', at };
-    const asked = earlier.map((q) => q.text);
-    const questions: store.NewQuestion[] = (found?.questions ?? [])
-      .map((t) => String(t).trim())
-      .filter((t, i, all) => t && !asked.some((a) => a.toLowerCase() === t.toLowerCase()) && all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i)
-      .map((text) => ({ text }));
+    const questions: store.NewQuestion[] = notAskedBefore(found?.questions, earlier).map((text) => ({ text }));
     try {
       questions.push(...(await gapQuestions(page.spaceId, pageId, fns, earlier)));
     } catch (e) {
       // the reading is paid for and good: a failed gap question (or a budget that ran out between the calls) doesn't throw it away
       console.error('Asking about the gaps failed', e);
     }
-    return { status: 'done', fns, questions, version: page.version?.number, at };
+    return { status: 'done', fns, questions, answered: keepAnswered(found?.answered, open), version: page.version?.number, at };
   } catch (e) {
     if (!(e instanceof BudgetUsedUp)) console.error('Learning a doc failed', e);
     return { status: 'failed', error: e instanceof BudgetUsedUp ? 'budget' : 'ai', at };

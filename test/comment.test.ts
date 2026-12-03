@@ -64,3 +64,15 @@ describe('buildComment', () => {
     expect(textOf(doc.content[5])).toMatch(/ABC-19 Other and 1 more$/);
   });
 });
+
+describe('waiting for the client (T-9.2, AC-9.2)', () => {
+  it('adds one line per question still waiting for the client, after what to check; up to 10, then how many more', () => {
+    const doc = buildComment({ draft, a, others: [], why: '', mentions: [], pageUrl, waiting: ['Is a fax number needed?', 'Who can see an email?'] });
+    const lines = doc.content.map(textOf);
+    expect(lines.slice(4, 7)).toEqual(['What to check: Check Send invoice.', 'Waiting for the client: Is a fax number needed?', 'Waiting for the client: Who can see an email?']);
+    const many = buildComment({ draft, a, others: [], why: '', mentions: [], pageUrl, waiting: Array.from({ length: 12 }, (_, i) => `Question ${i + 1}?`) }).content.map(textOf);
+    expect(many.filter((l) => l.startsWith('Waiting for the client:'))).toHaveLength(10);
+    expect(many).toContain('…and 2 more waiting for the client');
+    expect(buildComment({ draft, a, others: [], why: '', mentions: [], pageUrl }).content.map(textOf).join()).not.toContain('Waiting');
+  });
+});

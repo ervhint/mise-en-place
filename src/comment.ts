@@ -17,6 +17,8 @@ const bullets = (lines: string[]) => ({
 
 // A What Changed row's name: its field (or table) and what about it changed, e.g. "Phone number · Required" (Shapes S4).
 export const detailName = (d: Detail) => [d.field || d.table, d.item].filter(Boolean).join(' · ');
+// The page a function comes from: its id is "<pageId>/<function name>" (Shapes S2).
+export const docOf = (a: Affected) => a.id.slice(0, a.id.indexOf('/'));
 // A function with its tickets, e.g. "SHOP-1 Place order".
 export const fnName = (a: Affected) => [...a.tickets, a.fn].join(' ');
 
@@ -27,8 +29,9 @@ export function buildComment(opts: {
   why: string;
   mentions: { accountId: string; name: string }[]; // a real @mention each: Jira notifies them its own way
   pageUrl: string;
+  waiting?: string[]; // questions from this ticket's doc still waiting for the client (AC-9.2)
 }) {
-  const { draft, a, others, why, mentions, pageUrl } = opts;
+  const { draft, a, others, why, mentions, pageUrl, waiting = [] } = opts;
   const { page, change } = draft;
   const lines = change.details.map((d) =>
     d.kind === 'Added' ? `${detailName(d)}: added ${d.after}` : d.kind === 'Removed' ? `${detailName(d)}: removed ${d.before}` : `${detailName(d)}: ${d.before} → ${d.after}`,
@@ -41,6 +44,8 @@ export function buildComment(opts: {
     p(t(draft.headline)),
     p(t('For this ticket: ', strong), t(a.line)),
     p(t('What to check: ', strong), t(a.check)),
+    ...waiting.slice(0, MAX).map((q) => p(t('Waiting for the client: ', strong), t(q))),
+    ...(waiting.length > MAX ? [p(t(`…${more(waiting.length - MAX).trim()} waiting for the client`))] : []),
     ...(others.length ? [p(t('Also affected: ', strong), t(otherNames))] : []),
     ...(why ? [p(t('Why: ', strong), t(why))] : []),
     ...(mentions.length ? [p(...mentions.flatMap((m): Inline[] => [{ type: 'mention', attrs: { id: m.accountId, text: `@${m.name}` } }, t(' ')]))] : []),

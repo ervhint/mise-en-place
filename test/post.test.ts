@@ -85,6 +85,24 @@ describe('postDraft', () => {
   });
 });
 
+describe('postDraft and the questions waiting for the client (T-9.2, AC-9.2)', () => {
+  it('each ticket gets the questions waiting for the client from its own function’s doc; New, Closed and other docs stay out', async () => {
+    await store.putPage(rec());
+    const q = (id: string, pageId: string, text: string) => store.putQuestion({ id, spaceId: 's1', pageId, doc: 'D', text, at: '2026-12-01T00:00:00.000Z' });
+    await q('a', 'p2', 'Can a payment be split?');
+    await q('b', 'p2', 'Still New, not told');
+    await q('c', 'p2', 'Closed, not told');
+    await q('d', 'p9', 'Another doc, not told');
+    await store.putAnswer('a', { status: 'Waiting', askedAt: '2026-12-02T00:00:00.000Z' });
+    await store.putAnswer('c', { status: 'Not Needed', closedAt: '2026-12-02T00:00:00.000Z' });
+    await store.putAnswer('d', { status: 'Waiting', askedAt: '2026-12-02T00:00:00.000Z' });
+    await post();
+    const sent = JSON.stringify(comments()[0].body);
+    expect(sent).toContain('Can a payment be split?');
+    expect(sent).not.toContain('not told');
+  });
+});
+
 describe('postDraft with many tickets (T-6.4)', () => {
   it('saves each batch of five, and past the time limit leaves the rest for Try Again, nothing twice', async () => {
     const many = Array.from({ length: 12 }, (_, i) => fn(`SHOP-${i + 10}`, `Fn ${i}`));

@@ -123,3 +123,45 @@ describe('many questions (AC-4.4) and two spaces (AC-4.5)', () => {
     expect((await questionsOf('s2')).map((q) => q.text)).toEqual(['Theirs', 'Their gap']);
   });
 });
+
+describe('a new doc answers open questions (T-9.3, AC-9.3)', () => {
+  it('the same reading closes the open questions the doc answers and names the doc; nothing else moves, nothing is deleted', async () => {
+    const q = (id: string, text: string, spaceId = 's1') => store.putQuestion({ id, spaceId, pageId: 'p1', doc: 'Page p1', text, at: '2026-12-01T00:00:00.000Z' });
+    await q('new', 'Who approves a refund?');
+    await q('wait', 'How long is a receipt kept?');
+    await q('done', 'Is tax shown?');
+    await q('far', 'Who approves a refund?', 's2');
+    await call('answerQuestion', { id: 'wait', action: 'Ask the Client' });
+    await call('answerQuestion', { id: 'done', action: 'Not Needed' });
+    vi.mocked(chat)
+      .mockResolvedValueOnce(
+        reply('save_functions', {
+          functions: [{ name: 'Refund', tickets: [], rows: [{ table: 'Refund', field: 'Amount', letters: ['C', 'R', 'U', 'D'] }] }],
+          answered: [
+            { id: 'new', answer: 'A manager approves refunds.' },
+            { id: 'wait', answer: 'Receipts are kept for a year.' },
+            { id: 'done', answer: 'Closed already: left as it is' },
+            { id: 'far', answer: 'Another space: left as it is' },
+            { id: 'ghost', answer: 'No such question' },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(reply('save_gap_questions', { questions: [] }));
+    await learnDoc('p2');
+    const sent = vi.mocked(chat).mock.calls[0][0].messages[1].content as string;
+    expect(sent).toContain('"id":"new"');
+    expect(sent).toContain('"id":"wait"');
+    expect(sent).not.toContain('"id":"done"'); // only open questions are checked
+    expect(sent.split('How long is a receipt kept?')).toHaveLength(2); // each question is sent once
+    expect(sent).toContain('Already asked and closed: ["Is tax shown?"]');
+    expect(chat).toHaveBeenCalledTimes(1); // no extra AI call (no gap is left, so no gap call either)
+    const all = await questionsOf();
+    expect(all).toHaveLength(3);
+    expect(all.find((x) => x.id === 'new')).toMatchObject({ status: 'Answered', answer: 'A manager approves refunds.', by: { pageId: 'p2', title: 'Page p2' } });
+    expect(all.find((x) => x.id === 'wait')).toMatchObject({ status: 'Answered', answer: 'Receipts are kept for a year.', askedAt: expect.any(String), by: { pageId: 'p2' } });
+    expect(all.find((x) => x.id === 'done')).toMatchObject({ status: 'Not Needed' });
+    expect((await questionsOf('s2'))[0]).toMatchObject({ status: 'New' });
+    await call('answerQuestion', { id: 'new', action: 'Move Back' }); // the BA can move it back
+    expect((await questionsOf()).find((x) => x.id === 'new')).toMatchObject({ status: 'New' });
+  });
+});

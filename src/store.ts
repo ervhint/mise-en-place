@@ -1,7 +1,7 @@
 // The only file that reads or writes Forge storage (KVS): pages, AI jobs, AI spend, the sample, and the prototype keys still left.
 import { kvs, WhereConditions } from '@forge/kvs';
 import type { Known } from './sampleLoad';
-import type { Answer, ChangeEntry, Draft, Learned, PageState, Question } from './types';
+import type { Answer, ChangeEntry, Draft, Found, Learned, PageState, Question } from './types';
 
 export type PageRecord = {
   pageId: string;
@@ -36,7 +36,7 @@ export const allPages = async () => (await byPrefix<PageRecord>('page:')).map((r
 
 // One AI job per page (U3: learn): waiting on the queue, done with what the AI found, or failed (budget / ai / none).
 export type NewQuestion = Pick<Question, 'text' | 'table' | 'letter'>;
-export type Job = { status: 'waiting' | 'done' | 'failed'; at: string; error?: 'budget' | 'ai' | 'none'; fns?: Learned[]; questions?: NewQuestion[]; version?: number };
+export type Job = { status: 'waiting' | 'done' | 'failed'; at: string; error?: 'budget' | 'ai' | 'none'; fns?: Learned[]; questions?: NewQuestion[]; answered?: Found[]; version?: number };
 export const getJob = (pageId: string) => kvs.get<Job>(`job:${pageId}`);
 export const putJob = (pageId: string, job: Job) => kvs.set(`job:${pageId}`, job);
 export const deleteJob = (pageId: string) => kvs.delete(`job:${pageId}`);

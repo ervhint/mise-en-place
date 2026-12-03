@@ -446,7 +446,7 @@ Should: US-50 → U8; US-52 → U10 (cut 2 Dec). Could: US-53 → U11, US-54 →
 | 9 | Who the sample tickets are assigned to | The person who clicks Load Sample Data, so a judge gets the @mention and sees Jira's notification | U2 |
 | 10 | Live docs (the app works on pages only, decision 20 Nov) | Docs in This Space leaves them out. The words under a live doc's title go to Laras first | U1 |
 | 11 | Who Is Informed with many people | Drawn in Figma first | U6 (AC-6.2) |
-| 12 | Where "waiting for the client" shows on a ticket (G2 question 4) | One line in the comment the BA posts, so nothing reaches Jira without the BA's click | U9 |
+| 12 | Where "waiting for the client" shows on a ticket (G2 question 4) | **Decided 3 Dec** (Laras: "Yes, build it"): one line in the comment the BA posts, "Waiting for the client: {question}", for each waiting question from that ticket's doc, after What to check; up to 10, then "…and N more waiting for the client". Nothing reaches Jira without the BA's click | U9 |
 | 13 | How to reset for tests and the demo video once Prototype Controls are gone | Keep "Reset Everything" only in the development environment; judges never see it | U7 |
 | 14 | Test the install link on a second site early, right after U7, instead of in P7 | Yes, once, on Tue 15 Dec, the day before P7a: it checks that Forge LLM and an install on both Confluence and Jira work for a judge | U7 |
 | 15 | Edits to the old-thing pages joining the same draft (logic §7, step 4) | Not now | U10 (cut 2 Dec) |

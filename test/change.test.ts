@@ -240,3 +240,35 @@ describe('a second edit before the BA decides (T-5.5)', () => {
     expect((await store.getPage('p1'))?.draft?.posted).toEqual(['SHOP-2']);
   });
 });
+
+describe('a decided change answers open questions and raises new ones (T-9.1, AC-9.1)', () => {
+  it('the check finds them; they move only when the BA decides, naming the doc and its new version', async () => {
+    await project();
+    await store.putQuestion({ id: 'q1', spaceId: 's1', pageId: 'p2', doc: 'Invoices', text: 'Does the total include tax?', at: '2026-12-01T00:00:00.000Z' });
+    await store.putQuestion({ id: 'q2', spaceId: 's1', pageId: 'p2', doc: 'Invoices', text: 'Who signs an invoice?', at: '2026-12-01T00:00:00.000Z' });
+    await store.putAnswer('q2', { status: 'Not Needed', closedAt: '2026-12-02T00:00:00.000Z' });
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat)
+      .mockResolvedValueOnce(tool('save_change', {
+        headline: 'Totals now include tax.',
+        changes: [{ table: 'Order', field: 'Total', item: 'Tax', before: 'Without tax', after: 'With tax', kind: 'Changed' }],
+        functions: [{ name: 'Place order', tickets: ['SHOP-1'], rows: [{ table: 'Order', field: 'Total', letters: ['C'] }] }],
+        answered: [{ id: 'q1', answer: 'Yes, totals include tax.' }, { id: 'q2', answer: 'Closed already' }],
+        questions: ['Which tax rate applies?', 'Who signs an invoice?'],
+      }))
+      .mockResolvedValueOnce(tool('save_impact', { affected: [], maybe: [] }));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    const sent = JSON.stringify(vi.mocked(chat).mock.calls[0][0]);
+    expect(sent).toContain('Does the total include tax?');
+    expect(sent).not.toContain('"id":"q2"');
+    const before = (await call('getSpaceView', {})) as { questions: { id: string; status: string }[] };
+    expect(before.questions.find((q) => q.id === 'q1')?.status).toBe('New'); // nothing moves before the BA decides
+    await call('closeDraft', { pageId: 'p1', outcome: 'closed' });
+    const { questions } = (await call('getSpaceView', {})) as { questions: { id: string; text: string; status: string }[] };
+    expect(questions.find((q) => q.id === 'q1')).toMatchObject({ status: 'Answered', answer: 'Yes, totals include tax.', by: { pageId: 'p1', title: 'Orders', version: 3 } });
+    expect(questions.find((q) => q.id === 'q2')).toMatchObject({ status: 'Not Needed' });
+    expect(questions.find((q) => q.text === 'Which tax rate applies?')).toMatchObject({ status: 'New', pageId: 'p1', doc: 'Orders' });
+    expect(questions.filter((q) => q.text === 'Who signs an invoice?')).toHaveLength(1); // never asked twice
+  });
+});

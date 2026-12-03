@@ -4,7 +4,7 @@
 import { Queue } from '@forge/events';
 import { askAI, budgetLeft, BudgetUsedUp } from './ai';
 import { getPageBody, ticketsIn } from './confluence';
-import { args, clean, LETTERS, projectMemory, saveFunctions } from './learnDoc';
+import { answered, ANSWER_RULE, args, clean, notAskedBefore, keepAnswered, LETTERS, projectMemory, questionMemory, saveFunctions } from './learnDoc';
 import type { AiFn } from './learnDoc';
 import * as store from './store';
 import type { Affected, Detail, Draft, Learned, Row } from './types';
@@ -40,6 +40,8 @@ const saveChange = {
           },
         },
         functions: saveFunctions.function.parameters.properties.functions,
+        answered,
+        questions: { type: 'array', items: { type: 'string' }, description: 'New questions the change raises that a business analyst would ask the client. Never one already asked. Empty when none' },
       },
       required: ['headline', 'changes', 'functions'],
     },
@@ -49,6 +51,8 @@ const saveChange = {
 const CHANGE_SYSTEM = `You are the business analyst of this project. One of its requirement docs was edited. You get the ready version and the new version.
 List every change in meaning, one row per changed thing about one field, naming its table and field. Use the known names from the project memory when it is the same table or field. Wording, spelling or layout changes that don't change meaning are not changes.
 Then give every function the doc describes in the new version, with the data each one creates (C), reads (R), updates (U) or deletes (D), as you would when learning the doc. Keep the function names learned from the ready version when it is the same function.
+${ANSWER_RULE}
+Also write the new questions the change raises, as a business analyst would ask the client. Never ask again a question in "Open questions" or "Already asked and closed". Ask nothing when nothing new is open.
 Answer with the save_change tool.`;
 
 // The second call's tool: the AI's line and check for each sure function, and its guesses.
@@ -135,25 +139,26 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Dra
   const [before, after] = await Promise.all([getPageBody(rec.pageId, edit.fromVersion), getPageBody(rec.pageId, edit.toVersion)]);
   const spaceId = rec.spaceId ?? after.spaceId;
   const memory = await projectMemory(spaceId, rec.pageId);
+  const { earlier, open, prompt } = await questionMemory(spaceId);
   const res = await askAI({
     messages: [
       { role: 'system', content: CHANGE_SYSTEM },
       {
         role: 'user',
-        content: `Project memory:\n${JSON.stringify(memory)}\n\nFunctions learned from the ready version: ${JSON.stringify(rec.fns ?? [])}\n\nJira keys on the new version: ${ticketsIn(after.body).join(', ') || 'none'}\n\nThe doc "${after.title}", ready version ${edit.fromVersion} (Confluence storage format):\n${before.body}\n\nThe new version ${edit.toVersion}:\n${after.body}`,
+        content: `Project memory:\n${JSON.stringify(memory)}\n\n${prompt}\n\nFunctions learned from the ready version: ${JSON.stringify(rec.fns ?? [])}\n\nJira keys on the new version: ${ticketsIn(after.body).join(', ') || 'none'}\n\nThe doc "${after.title}", ready version ${edit.fromVersion} (Confluence storage format):\n${before.body}\n\nThe new version ${edit.toVersion}:\n${after.body}`,
       },
     ],
     tools: [saveChange],
     tool_choice: { type: 'function', function: { name: 'save_change' } },
     max_completion_tokens: 16000,
   });
-  const found = (args(res) ?? {}) as { headline?: string; changes?: Partial<Record<keyof Detail, string>>[]; functions?: AiFn[] };
+  const found = (args(res) ?? {}) as { headline?: string; changes?: Partial<Record<keyof Detail, string>>[]; functions?: AiFn[]; answered?: unknown; questions?: unknown };
   const details: Detail[] = (found.changes ?? [])
     .map((c) => ({ table: text(c.table), field: text(c.field), item: text(c.item), before: text(c.before), after: text(c.after), kind: c.kind as Detail['kind'] }))
     .filter((c) => c.table && KINDS.includes(c.kind));
   const cleaned = clean(found.functions ?? [], ticketsIn(after.body));
   const fns = cleaned.length ? cleaned : (rec.fns ?? []);
-  const draft: Draft = { page: edit, headline: text(found.headline), change: { details }, fns, affected: [], maybe: [], people: [], reviewer: rec.readyBy ?? '' };
+  const draft: Draft = { page: edit, headline: text(found.headline), change: { details }, fns, affected: [], maybe: [], people: [], reviewer: rec.readyBy ?? '', answered: keepAnswered(found.answered, open), questions: notAskedBefore(found.questions, earlier) };
   if (!details.length) return draft; // nothing changed in meaning: nobody is affected
 
   // This space's learned docs, A to Z by title, with this doc as it is now (US-25; Not Requirement Specs left out).
