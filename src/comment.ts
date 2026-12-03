@@ -5,7 +5,7 @@
 import type { Affected, Detail, Draft } from './types';
 
 type Mark = { type: string; attrs?: Record<string, string> };
-type Inline = { type: 'text'; text: string; marks?: Mark[] };
+type Inline = { type: 'text'; text: string; marks?: Mark[] } | { type: 'mention'; attrs: { id: string; text: string } };
 const t = (text: string, ...marks: Mark[]): Inline => (marks.length ? { type: 'text', text, marks } : { type: 'text', text });
 const p = (...content: Inline[]) => ({ type: 'paragraph', content });
 const strong: Mark = { type: 'strong' };
@@ -25,7 +25,7 @@ export function buildComment(opts: {
   a: Affected;
   others: Affected[];
   why: string;
-  mentions: string[];
+  mentions: { accountId: string; name: string }[]; // a real @mention each: Jira notifies them its own way
   pageUrl: string;
 }) {
   const { draft, a, others, why, mentions, pageUrl } = opts;
@@ -43,7 +43,7 @@ export function buildComment(opts: {
     p(t('What to check: ', strong), t(a.check)),
     ...(others.length ? [p(t('Also affected: ', strong), t(otherNames))] : []),
     ...(why ? [p(t('Why: ', strong), t(why))] : []),
-    ...(mentions.length ? [p(t(mentions.map((m) => `@${m}`).join(' ')))] : []),
+    ...(mentions.length ? [p(...mentions.flatMap((m): Inline[] => [{ type: 'mention', attrs: { id: m.accountId, text: `@${m.name}` } }, t(' ')]))] : []),
     p(t(`Suggested by Mise en Place, posted by ${draft.reviewer}.`, { type: 'em' })),
   ];
   return { type: 'doc', version: 1, content };

@@ -1,19 +1,19 @@
-// The backend the screens call with invoke(). Real: pages, Learn with the AI (U3), the sample, the change check (U5). Still mock: posting.
+// The backend the screens call with invoke(). Real: pages, Learn with the AI (U3), the sample, the change check (U5), posting to Jira (U6).
 import Resolver from '@forge/resolver';
 import api, { assumeTrustedRoute, route } from '@forge/api';
 import { budgetLeft, cap, MODEL_NAME } from '../ai';
 import { aiJobs, startCheck } from '../checkEdit';
 import { getPageInfo, userName } from '../confluence';
 import { noticeEdit } from '../events';
-import { listProjects } from '../jira';
+import { buildComment } from '../comment';
+import { addComment, assigneesOf, listProjects, peopleOn } from '../jira';
 import { SAMPLE } from '../sample';
 import { loadSample } from '../sampleLoad';
 import { readCost } from '../learnDoc';
 import { buildMatrix } from '../matrix';
-import { ticketPeople } from '../mock';
 import * as store from '../store';
 import { notReqText, notReqTip, stateText, stateTip } from '../types';
-import type { Draft, Flags, FnRow, Learned, PageState, PageView, SpaceView } from '../types';
+import type { Draft, FnRow, Learned, PageState, PageView, Person, SpaceView } from '../types';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const TOO_LONG = 4 * 60_000; // a learn job or change check still waiting after this has failed (a job must end within 3 minutes, N-2)
@@ -54,7 +54,13 @@ resolver.define('getPageView', async ({ payload, context }): Promise<PageView> =
     rec = { ...rec, state: 'failed' };
     await store.putPage(rec);
   }
-  return { ...rec, flags: await store.getFlags(), budgetUsed: !(await budgetLeft()) };
+  // The people to tell come from Jira each time the window opens (never stored, so they are never stale), and the reviewer is whoever opened it.
+  if (rec.draft) {
+    const d = rec.draft;
+    const keys = [...new Set([...d.affected, ...d.maybe].flatMap((a) => a.tickets))];
+    rec = { ...rec, draft: { ...d, people: await peopleOn(keys).catch(() => []), reviewer: await userName((context as { accountId?: string }).accountId) } };
+  }
+  return { ...rec, budgetUsed: !(await budgetLeft()) };
 });
 
 // Yes, Read It: the AI reads the page on the queue (Forge's 25 s limit); the window asks getJob every few seconds.
@@ -92,54 +98,83 @@ resolver.define('saveLearned', async ({ payload, context }) => {
   return { ok: true };
 });
 
-// A decided draft: the edited version becomes the ready version, set by whoever decided.
-const nextReady = (rec: store.PageRecord): store.PageRecord => ({
+// A decided draft (Post or Tell Nobody): the doc is now what the edited version says (AC-5.6, US-13), so the matrix follows it;
+// the edited version becomes the ready version, set by whoever decided.
+const nextReady = (rec: store.PageRecord, who: string): store.PageRecord => ({
   ...rec,
   state: 'ready',
+  fns: rec.draft?.fns.length ? rec.draft.fns : rec.fns,
   draft: undefined,
   edit: undefined,
   checkAt: undefined,
   posted: undefined,
   readyVersion: rec.draft?.page.toVersion ?? rec.readyVersion,
-  readyBy: rec.draft?.reviewer ?? rec.readyBy,
+  readyBy: who,
   readyAt: new Date().toISOString(),
 });
 
-// The change log entry for a decided draft (step 3: what changed, why, who decided, who was told).
-const logEntry = (d: Draft, outcome: 'Posted' | 'Nobody Told', tickets: string[], why: string) =>
-  store.addChange({
+// The change log entry for a decided draft (what changed, why, who decided, who was told).
+const logEntry = (rec: store.PageRecord, who: string, outcome: 'Posted' | 'Nobody Told', tickets: string[], why: string) => {
+  const d = rec.draft!;
+  return store.addChange({
     at: new Date().toISOString(),
+    spaceId: rec.spaceId ?? '',
+    pageId: rec.pageId,
     title: d.page.title,
     fromVersion: d.page.fromVersion,
     toVersion: d.page.toVersion,
     headline: d.headline,
     why,
-    decidedBy: d.reviewer,
+    decidedBy: who,
     tickets,
     outcome,
   });
+};
 
+// Post to N Jira Tickets: one comment on each ticket in `keys` (AC-6.3). A ticket already posted is skipped, so Try Again never posts twice (AC-6.4).
+// `told` are the function ids the BA left in the list (AC-6.9); `mentions` the people ticked.
 resolver.define('postDraft', async ({ payload, context }) => {
-  const { keys, attempt, all, why } = payload as { keys: string[]; attempt: number; all?: string[]; why?: string };
+  const { keys, told, mentions, all, why, pageUrl } = payload as { keys: string[]; told: string[]; mentions: Person[]; all: string[]; why: string; pageUrl: string };
   const rec = await ensurePage(pageOf(payload, context));
-  const flags = await store.getFlags();
-  await wait(2000);
-  if (flags.postFails && attempt === 1 && keys.length > 1) {
-    const posted = keys.slice(0, -1);
-    if (rec.draft) await store.putPage({ ...rec, draft: { ...rec.draft, posted: [...(rec.draft.posted ?? []), ...posted] } });
-    return { posted, failed: keys.slice(-1) };
+  const d = rec.draft;
+  if (!d) return { posted: [], failed: keys };
+  const who = await userName((context as { accountId?: string }).accountId);
+  const draft = { ...d, reviewer: who };
+  const fns = [...d.affected, ...d.maybe].filter((a) => told.includes(a.id));
+  const done = d.posted ?? [];
+  const todo = keys.filter((k) => !done.includes(k));
+  const results = await Promise.all(
+    todo.map(async (key) => {
+      const a = fns.find((f) => f.tickets.includes(key));
+      if (!a) return { key, ok: false };
+      const body = buildComment({ draft, a, others: fns.filter((f) => f.id !== a.id), why, mentions: mentions.filter((p) => p.tickets.includes(key)), pageUrl });
+      try {
+        await addComment(key, body);
+        return { key, ok: true };
+      } catch (e) {
+        console.error('Posting a comment failed', e);
+        return { key, ok: false };
+      }
+    }),
+  );
+  const posted = results.filter((r) => r.ok).map((r) => r.key);
+  const failed = results.filter((r) => !r.ok).map((r) => r.key);
+  if (failed.length) {
+    await store.putPage({ ...rec, draft: { ...d, posted: [...done, ...posted] } });
+    return { posted, failed };
   }
-  if (rec.draft) await logEntry(rec.draft, 'Posted', all ?? keys, why ?? '');
-  await store.putPage(nextReady(rec));
-  return { posted: keys, failed: [] };
+  await logEntry(rec, who, 'Posted', all, why);
+  await store.putPage(nextReady(rec, who));
+  return { posted, failed };
 });
 
 resolver.define('closeDraft', async ({ payload, context }) => {
   const { outcome } = payload as { outcome: 'closed' | 'waiting' };
   const rec = await ensurePage(pageOf(payload, context));
-  if (outcome === 'closed') {
-    if (rec.draft) await logEntry(rec.draft, 'Nobody Told', [], '');
-    await store.putPage(nextReady(rec));
+  if (outcome === 'closed' && rec.draft) {
+    const who = await userName((context as { accountId?: string }).accountId);
+    await logEntry(rec, who, 'Nobody Told', [], '');
+    await store.putPage(nextReady(rec, who));
   }
   return { ok: true };
 });
@@ -194,7 +229,9 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
     .filter((p) => p.spaceId === spaceId && !notReq.includes(p.pageId))
     .sort((a, b) => a.title.localeCompare(b.title));
   const learned = pages.filter(isLearned).flatMap((p) => p.fns!.map((f) => ({ ...f, id: `${p.pageId}/${f.fn}` })));
-  const changeLog = await store.getChangeLog();
+  const changeLog = await store.getChangeLog(spaceId);
+  // Who is assigned to each ticket now (Traceability); a Jira hiccup leaves the column empty, never the whole page.
+  const assignee = await assigneesOf([...new Set(learned.flatMap((f) => f.tickets))]).catch(() => ({}) as Record<string, string>);
   const row = (p: store.PageRecord, f?: Learned): FnRow => ({
     id: f ? `${p.pageId}/${f.fn}` : p.pageId,
     pageId: p.pageId,
@@ -206,7 +243,7 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
     purpose: f?.purpose ?? '',
     owner: f ? (p.readyBy ?? null) : null,
     readyVersion: f ? (p.readyVersion ?? null) : null,
-    people: (f?.tickets ?? []).flatMap((t) => ticketPeople[t] ?? []),
+    people: (f?.tickets ?? []).flatMap((t) => (assignee[t] ? [`${assignee[t]} (Assignee)`] : [])),
     changes: changeLog.filter((c) => c.outcome === 'Posted' && c.title === p.title).length,
   });
   const functions = pages.flatMap((p) => (isLearned(p) ? p.fns!.map((f) => row(p, f)) : [row(p)]));
@@ -223,7 +260,6 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
     changeLog,
     questions: questions.map((q) => ({ ...q, ...answers[q.id], status: answers[q.id]?.status ?? 'New' })),
     budget: await budget(),
-    flags: await store.getFlags(),
   };
 });
 
@@ -264,11 +300,6 @@ resolver.define('answerQuestion', async ({ payload }) => {
 });
 
 // ---- Prototype controls (P4 only) ----
-
-resolver.define('setFlags', async ({ payload }) => {
-  await store.setFlags((payload as { flags: Flags }).flags);
-  return { ok: true };
-});
 
 resolver.define('resetPage', async ({ payload }) => {
   const rec = await store.getPage((payload as { pageId: string }).pageId);

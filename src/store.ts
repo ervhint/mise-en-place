@@ -1,7 +1,7 @@
 // The only file that reads or writes Forge storage (KVS): pages, AI jobs, AI spend, the sample, and the prototype keys still left.
 import { kvs, WhereConditions } from '@forge/kvs';
 import type { Known } from './sampleLoad';
-import type { Answer, ChangeEntry, Draft, Flags, Learned, PageState, Question } from './types';
+import type { Answer, ChangeEntry, Draft, Learned, PageState, Question } from './types';
 
 export type PageRecord = {
   pageId: string;
@@ -17,11 +17,6 @@ export type PageRecord = {
   readyBy?: string;
   readyAt?: string;
 };
-
-const noFlags: Flags = { postFails: false };
-
-export const getFlags = async (): Promise<Flags> => ({ ...noFlags, ...((await kvs.get<Flags>('flags')) ?? {}) });
-export const setFlags = (f: Flags) => kvs.set('flags', f);
 
 export const getPage = (pageId: string) => kvs.get<PageRecord>(`page:${pageId}`);
 export const putPage = (rec: PageRecord) => kvs.set(`page:${rec.pageId}`, rec);
@@ -57,8 +52,10 @@ export type SampleRecord = { project: string; items: Known; done: boolean };
 export const getSample = (spaceId: string) => kvs.get<SampleRecord>(`sample:${spaceId}`);
 export const putSample = (spaceId: string, rec: SampleRecord) => kvs.set(`sample:${spaceId}`, rec);
 
-export const getChangeLog = async (): Promise<ChangeEntry[]> => (await kvs.get<ChangeEntry[]>('changeLog')) ?? [];
-export const addChange = async (e: ChangeEntry) => kvs.set('changeLog', [e, ...(await getChangeLog())]);
+// U6: one key per Change Log row (N-9), newest first, only this space's rows (US-25).
+export const addChange = (e: ChangeEntry) => kvs.set(`change:${e.at}:${e.pageId}`, e);
+export const getChangeLog = async (spaceId: string): Promise<ChangeEntry[]> =>
+  (await byPrefix<ChangeEntry>('change:')).map((r) => r.value).filter((c) => c.spaceId === spaceId).sort((a, b) => b.at.localeCompare(a.at));
 
 // Pages the BA moved to "Not Requirement Specs", and what the BA did with each AI question (by question id).
 export const getNotReq = async () => (await kvs.get<string[]>('notReq')) ?? [];
@@ -76,10 +73,11 @@ export async function resetAll() {
   for (const p of await allPages()) await kvs.delete(`page:${p.pageId}`);
   for (const { key } of await byPrefix('job:')) await kvs.delete(key);
   await kvs.delete('pages'); // the old id list, before U1
-  await kvs.delete('flags');
+  await kvs.delete('flags'); // the old prototype switches
   for (const { key } of await byPrefix('sample:')) await kvs.delete(key);
   await kvs.delete('sampleLoaded'); // the old flag, before U2
-  await kvs.delete('changeLog');
+  await kvs.delete('changeLog'); // the old single key, before U6
+  for (const { key } of await byPrefix('change:')) await kvs.delete(key);
   await kvs.delete('notReq');
   for (const prefix of ['question:', 'answer:']) for (const { key } of await byPrefix(prefix)) await kvs.delete(key);
   await kvs.delete('answers'); // the old single keys, before U4

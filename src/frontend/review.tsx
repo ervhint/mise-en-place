@@ -22,13 +22,20 @@ import {
   xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import type { Affected, Draft, PageView } from '../types';
+import type { Affected, Draft, PageView, Person } from '../types';
 import { buildComment, detailName, fnName } from '../comment';
-import { AiTag, Buttons, KindTag, LetterTag, Muted, Notice, sources, sunken, tableEnd, verb, waitBox } from './ui';
+import { AiTag, Buttons, KindTag, LetterTag, LinkButton, Muted, Notice, sources, sunken, tableEnd, verb, waitBox } from './ui';
 import type { Source } from './ui';
 
 type Phase = 'draft' | 'posting' | 'posted' | 'partial' | 'closed' | 'waiting';
-const FIRST = 5; // functions shown before "Show N More"
+// Names up to 3, then a count: "A, B, C and 2 more".
+const names = (xs: string[]) => (xs.length > 3 ? `${xs.slice(0, 3).join(', ')} and ${xs.length - 3} more` : xs.join(', '));
+const count = (n: number) => `${n} ${n === 1 ? 'Ticket' : 'Tickets'}`;
+const FIRST = 5;
+const GROUPED = 10; // from 11 people on, Who Is Informed shows two groups (Figma version 23, AC-6.2)
+const indent = xcss({ paddingInlineStart: 'space.300' });
+// A person's tickets: up to 2, then "and N more".
+const ticketsText = (ts: string[]) => (ts.length > 2 ? `${ts.slice(0, 2).join(', ')} and ${ts.length - 2} more` : ts.join(', ')); // functions shown before "Show N More"
 const fnRow = xcss({ paddingBlock: 'space.200' });
 const divider = xcss({ height: '1px', backgroundColor: 'color.border' });
 const groupGap = xcss({ paddingBlockStart: 'space.300' }); // keeps "Maybe Affected" apart from the group above
@@ -39,7 +46,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   const ctx = useProductContext();
   // Confluence's own compare view of the two versions: shows any kind of edit, nothing rebuilt here.
   const pageUrl = `${ctx?.siteUrl ?? ''}/wiki/pages/diffpagesbyversion.action?pageId=${view.pageId}&selectedPageVersions=${draft.page.fromVersion}&selectedPageVersions=${draft.page.toVersion}`;
-  const assignees = draft.people.filter((p) => p.role === 'Assignee').map((p) => p.name);
+  const assignees = draft.people.filter((p) => p.role === 'Assignee').map((p) => p.accountId);
 
   const [affected, setAffected] = useState<Affected[]>(draft.affected);
   const [source, setSource] = useState<Source>(null);
@@ -47,31 +54,38 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   const [mentioned, setMentioned] = useState<string[]>(assignees);
   const [showComment, setShowComment] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [more, setMore] = useState<Record<string, boolean>>({}); // groups of people opened past the first 5
   const [added, setAdded] = useState<string[]>([]); // maybe-affected functions the BA chose to tell too
   // Reopened after a partial post: go straight back to it, so nothing is posted twice.
   const before = draft.posted ?? [];
   const [phase, setPhase] = useState<Phase>(before.length ? 'partial' : 'draft');
   const [result, setResult] = useState({ posted: before, failed: draft.affected.flatMap((a) => a.tickets).filter((k) => !before.includes(k)) });
-  const [attempt, setAttempt] = useState(1);
 
   const maybe = draft.maybe ?? [];
   const told = [...affected, ...maybe.filter((m) => added.includes(m.id))];
-  const toldTickets = [...new Set(told.flatMap((a) => a.tickets))];
+  const toldTickets = [...new Set(told.flatMap((a) => a.tickets))].sort(); // ponytail: plain sort puts CLINIC-10 before CLINIC-2; fine for a list of keys
   const n = told.length;
   const people = draft.people.filter((p) => p.tickets.some((t) => toldTickets.includes(t)));
   const why = [source?.label, note.trim()].filter(Boolean).join('. ');
-  const mentionsFor = (a: Affected) => people.filter((p) => mentioned.includes(p.name) && p.tickets.some((t) => a.tickets.includes(t))).map((p) => p.name);
-  // Rule 27: the preview shows the versions and the typed "why" as placeholders; buildComment itself stays real for P6.
-  const shown = { ...draft, page: { ...draft.page, fromVersion: '{fromVersion}', toVersion: '{toVersion}' } } as unknown as Draft;
-  const commentFor = (a: Affected) =>
-    buildComment({ draft: shown, a, others: told.filter((o) => o.id !== a.id), why: why && '{why}', mentions: mentionsFor(a), pageUrl }) as unknown as Doc;
-  const tagged = people.filter((p) => mentioned.includes(p.name)).map((p) => p.name);
+  const tickedPeople = people.filter((p) => mentioned.includes(p.accountId));
+  const mentionsFor = (a: Affected) => tickedPeople.filter((p) => p.tickets.some((t) => a.tickets.includes(t)));
+  // The preview is the real comment (AC-6.3): the same buildComment the post uses.
+  const commentFor = (a: Affected) => buildComment({ draft, a, others: told.filter((o) => o.id !== a.id), why, mentions: mentionsFor(a), pageUrl }) as unknown as Doc;
+  const tagged = tickedPeople.map((p) => p.name);
+  const person = (p: Person) => (
+    <Checkbox
+      key={p.accountId}
+      label={`${p.name} (${p.role}, ${ticketsText(p.tickets)})`}
+      isChecked={mentioned.includes(p.accountId)}
+      onChange={() => setMentioned((m) => (m.includes(p.accountId) ? m.filter((x) => x !== p.accountId) : [...m, p.accountId]))}
+    />
+  );
 
-  const post = async (keys: string[], tryNo: number) => {
+  const post = async (keys: string[]) => {
     setPhase('posting');
     let res: { posted: string[]; failed: string[] };
     try {
-      res = (await invoke('postDraft', { pageId: view.pageId, keys, attempt: tryNo, all: toldTickets, why })) as typeof res;
+      res = (await invoke('postDraft', { pageId: view.pageId, keys, told: told.map((a) => a.id), mentions: tickedPeople, all: toldTickets, why, pageUrl })) as typeof res;
     } catch {
       res = { posted: [], failed: keys }; // the call itself failed or timed out: nothing new was posted
     }
@@ -87,7 +101,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   if (phase === 'posting') {
     return (
       <Stack space="space.200">
-        <Heading size="medium">{'Posting on {ticketCount} Tickets…'}</Heading>
+        <Heading size="medium">{`Posting on ${count(toldTickets.length)}…`}</Heading>
         <Box xcss={waitBox}><ProgressBar isIndeterminate ariaLabel="Posting" /></Box>
       </Stack>
     );
@@ -99,12 +113,12 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
     return (
       <Stack space="space.300">
         {phase === 'posted' ? (
-          <SectionMessage appearance="success" title="Posted on {ticketCount} Tickets">
-            <Text>{`{ticketKeys}. Jira notified the people you picked, and the matrix learned the change.`}</Text>
+          <SectionMessage appearance="success" title={`Posted on ${count(toldTickets.length)}`}>
+            <Text>{`${names(toldTickets)}. Jira notified the people you picked, and the matrix learned the change.`}</Text>
           </SectionMessage>
         ) : (
-          <SectionMessage appearance="warning" title="Posted on {postedCount} of {ticketCount} Tickets">
-            <Text>{`{ticketKey} failed: Jira didn't answer. The others are done, and nothing was posted twice.`}</Text>
+          <SectionMessage appearance="warning" title={`Posted on ${result.posted.length} of ${count(toldTickets.length)}`}>
+            <Text>{`${names(result.failed)} failed: Jira didn't answer. The others are done, and nothing was posted twice.`}</Text>
           </SectionMessage>
         )}
         <Stack space="space.050">
@@ -127,8 +141,8 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
           {phase === 'partial' ? (
             <>
               <Button appearance="subtle" onClick={onClose}>Close and Try Later</Button>
-              <Button appearance="primary" onClick={() => { setAttempt(attempt + 1); post(result.failed, attempt + 1); }}>
-                {'Try Again on {ticketKey}'}
+              <Button appearance="primary" onClick={() => post(result.failed)}>
+                {`Try Again on ${names(result.failed)}`}
               </Button>
             </>
           ) : (
@@ -273,14 +287,42 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
           <Stack space="space.150">
             <Heading size="medium">4. Who Is Informed</Heading>
             <Muted>Assignees get an @mention. Tick a watcher only if they need to act.</Muted>
-            {people.map((p) => (
-              <Checkbox
-                key={p.name}
-                label={`${p.name} (${p.role}, ${p.tickets.join(', ')})`}
-                isChecked={mentioned.includes(p.name)}
-                onChange={() => setMentioned((m) => (m.includes(p.name) ? m.filter((x) => x !== p.name) : [...m, p.name]))}
-              />
-            ))}
+            {toldTickets.length > 0 && people.length === 0 && <Text>No one is assigned to or watching these tickets.</Text>}
+            {people.length <= GROUPED ? people.map(person) : (
+              <Stack space="space.150">
+                <Inline space="space.150" alignBlock="baseline">
+                  <Text weight="semibold">{`${people.length} people on ${toldTickets.length} ${toldTickets.length === 1 ? 'ticket' : 'tickets'}. ${tickedPeople.length} are ticked.`}</Text>
+                  <LinkButton onClick={() => setMentioned([])}>Untick All</LinkButton>
+                </Inline>
+                {(['Assignee', 'Watcher'] as const).map((role) => {
+                  const group = people.filter((p) => p.role === role);
+                  if (!group.length) return null;
+                  const ids = group.map((p) => p.accountId);
+                  const all = ids.every((id) => mentioned.includes(id));
+                  const shown = more[role] ? group : group.slice(0, FIRST);
+                  return (
+                    <Stack key={role} space="space.100">
+                      <Inline space="space.100" alignBlock="center">
+                        <Checkbox
+                          label={`${role}s (${group.length})`}
+                          isChecked={all}
+                          onChange={() => setMentioned((m) => (all ? m.filter((x) => !ids.includes(x)) : [...new Set([...m, ...ids])]))}
+                        />
+                        <Muted>{role === 'Assignee' ? 'They get an @mention' : 'Tick only those who need to act'}</Muted>
+                      </Inline>
+                      <Box xcss={indent}>
+                        <Stack space="space.050">
+                          {shown.map(person)}
+                          {group.length > FIRST && !more[role] && (
+                            <Inline><Button appearance="subtle" onClick={() => setMore((x) => ({ ...x, [role]: true }))}>{`Show ${group.length - FIRST} More`}</Button></Inline>
+                          )}
+                        </Stack>
+                      </Box>
+                    </Stack>
+                  );
+                })}
+              </Stack>
+            )}
           </Stack>
 
           {n > 0 && (
@@ -300,14 +342,14 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
         <Stack space="space.150">
           {n > 0 && (
             <Text>
-              {`Posting adds a comment to {ticketKeys}${tagged.length ? ', and tags {personNames}' : ''}.`}
+              {`Posting adds a comment to ${names(toldTickets)}${tagged.length ? `, and tags ${names(tagged)}` : ''}.`}
             </Text>
           )}
           <Buttons>
             <Button appearance="subtle" onClick={() => finish('closed')}>Tell Nobody</Button>
             <Button appearance="subtle" onClick={() => finish('waiting')}>Decide Later</Button>
-            <Button appearance="primary" isDisabled={toldTickets.length === 0} onClick={() => post(toldTickets, attempt)}>
-              {'Post to {ticketCount} Jira Tickets'}
+            <Button appearance="primary" isDisabled={toldTickets.length === 0} onClick={() => post(toldTickets)}>
+              {`Post to ${toldTickets.length} Jira ${toldTickets.length === 1 ? 'Ticket' : 'Tickets'}`}
             </Button>
           </Buttons>
         </Stack>

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { buildComment } from '../src/comment';
 import type { Affected, Draft } from '../src/types';
 
-type Node = { type: string; text?: string; content?: Node[]; marks?: { type: string; attrs?: Record<string, string> }[] };
-const textOf = (n: Node): string => n.text ?? (n.content ?? []).map(textOf).join(n.type === 'bulletList' ? '\n' : '');
+type Node = { type: string; text?: string; attrs?: { text?: string }; content?: Node[]; marks?: { type: string; attrs?: Record<string, string> }[] };
+const textOf = (n: Node): string => n.text ?? n.attrs?.text ?? (n.content ?? []).map(textOf).join(n.type === 'bulletList' ? '\n' : '');
 
 const fn = (key: string, name: string): Affected => ({ id: `p/${name}`, fn: name, tickets: [key], letters: ['R'], data: 'Email', line: `Line for ${name}.`, check: `Check ${name}.` });
 const a = fn('ABC-7', 'Send invoice');
@@ -29,7 +29,7 @@ const pageUrl = 'https://example.atlassian.net/wiki/pages/1';
 
 describe('buildComment', () => {
   it('gives the parts in order: change, link, headline, this ticket, check, others, why, mentions, who posted', () => {
-    const doc = buildComment({ draft, a, others, why: 'Found in Testing', mentions: ['Someone'], pageUrl });
+    const doc = buildComment({ draft, a, others, why: 'Found in Testing', mentions: [{ accountId: 'acc-1', name: 'Someone' }], pageUrl });
     expect(doc.content.map(textOf)).toEqual([
       'Email · Required: No → Yes\nEmail · Error message: added "Enter an email."\nHint: removed Optional',
       'See the change on the page (Add customer, version 3 → 5)',
@@ -38,9 +38,10 @@ describe('buildComment', () => {
       'What to check: Check Send invoice.',
       'Also affected: ABC-1 Add customer, ABC-2 Close account',
       'Why: Found in Testing',
-      '@Someone',
+      '@Someone ',
       'Suggested by Mise en Place, posted by A Reviewer.',
     ]);
+    expect(doc.content[7].content[0]).toEqual({ type: 'mention', attrs: { id: 'acc-1', text: '@Someone' } }); // a real @mention
     expect(doc.content[1].content[0]).toMatchObject({ marks: [{ type: 'link', attrs: { href: pageUrl } }] });
   });
 

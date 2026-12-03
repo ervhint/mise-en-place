@@ -51,7 +51,8 @@ export type Affected = {
   check: string; // what to test or look at again
 };
 
-export type Person = { name: string; role: 'Assignee' | 'Watcher'; tickets: string[] };
+// A person on the told tickets: whoever is or was assigned, or watches (Jira's own data, U6). Assignees are mentioned by default.
+export type Person = { accountId: string; name: string; role: 'Assignee' | 'Watcher'; tickets: string[] };
 
 // One row of What Changed: which field (Shapes S4), what about it, before → after. field '' = the whole table.
 export type Detail = { table: string; field: string; item: string; before: string; after: string; kind: 'Changed' | 'Added' | 'Removed' };
@@ -68,16 +69,10 @@ export type Draft = {
   posted?: string[]; // tickets already posted after a partial post
 };
 
-// Prototype switches (P4 only) that show the rare states without waiting for them to happen.
-export type Flags = {
-  postFails: boolean;
-};
-
 export type PageView = {
   pageId: string;
   title: string;
   state: PageState;
-  flags: Flags;
   budgetUsed?: boolean; // this month's AI budget is used up: Mark as Ready says so at once
   fns?: Learned[];
   draft?: Draft;
@@ -100,6 +95,8 @@ export type Matrix = {
 // One change log entry: saved when the BA posts a Review or chooses Tell Nobody.
 export type ChangeEntry = {
   at: string; // ISO time
+  spaceId: string; // one space is one project (US-25)
+  pageId: string;
   title: string;
   fromVersion: number;
   toVersion: number;
@@ -142,5 +139,4 @@ export type SpaceView = {
   changeLog: ChangeEntry[];
   questions: AskedQuestion[];
   budget: { used: number; cap: number };
-  flags: Flags;
 };

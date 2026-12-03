@@ -62,7 +62,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 - `src/resolvers/index.ts`: every call a screen makes with `invoke()`. The screens never call Confluence, Jira or the AI themselves.
 - `src/store.ts`: the only file that reads or writes Forge storage (keys below).
 - `src/types.ts`: the shapes the resolvers and screens share. `src/comment.ts`: the Jira comment (`buildComment`).
-- `src/mock.ts`: prototype data. Each unit deletes the part it replaces; it is gone after U7.
+- `src/mock.ts` is gone (U6 deleted the last of it). `src/jira.ts` also holds U6's `peopleOn` (assignees now and before, watchers), `assigneesOf` (Traceability) and `addComment`.
 - `src/matrix.ts` (U3): `buildMatrix`. Functions are keyed `<pageId>/<name>` (Shapes S2) and keep the order given: docs A to Z by title, each doc's functions in its own order.
 - `src/ai.ts` (U3): `askAI`, the one function every AI call goes through. It checks this month's spend against the cap, calls Forge LLM (`MODEL`, now `claude-opus-5-5`, Laras's pick 2 Dec), and adds the real cost from a price table per model.
 - `src/learnDoc.ts` (U3): the queue worker. Reads the page body (`getPageBody`), its Jira keys (`ticketsIn`) and this space's project memory, asks the AI through the `save_functions` tool, cleans the answer (C/R/U/D only, the page's own tickets, one row per field) and stores the job.
@@ -75,16 +75,16 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 | Key | Holds | Now / unit |
 | --- | --- | --- |
 | `page:<pageId>` | the page record: space, title, status, ready version, who and when, its functions (rows), its draft | now (U1: carries `spaceId`; the list of pages is a key-prefix query on `page:`, the old `pages` key is gone) |
-| `change:<time>:<pageId>` | one Change Log row | U6 (replaces `changeLog`) |
+| `change:<time>:<pageId>` | one Change Log row, with its `spaceId` and `pageId` | now (U6) |
 | `question:<uuid>` · `answer:<questionId>` | one AI question (its space, doc or table+letter) · what the BA did with it | now (U4; replace `answers`) |
 | `job:<pageId>` | one learn job: waiting / done / failed (`none`, `ai`, `budget`); the functions and the version read. A change check is kept on the page record instead (`edit`, `checkAt`, `draft`) | now (U3) |
 | `spend:<yyyy-mm>` | dollars spent on this site this month | now (U3) |
 | `notReq` | page ids in Not Requirement Specs | now; U1 adds the space |
 | `sample:<spaceId>` | the Jira project picked, tickets and pages made (by title), `done` | now (U2; `sampleLoaded` is gone) |
-| `flags`, `changeLog` | prototype keys | go in U6, U7 |
+| `flags`, `changeLog` | old prototype keys | gone (U6); `resetAll` still deletes them |
 
 **Resolvers** (screen calls, `src/resolvers/index.ts`)
-- Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; prototype only: `setFlags`, `resetPage`, `resetAll` (gone in U7; `resetAll` stays in development only).
+- Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; prototype only: `resetPage`, `resetAll` (gone in U7; `resetAll` stays in development only). Now (U6): `postDraft` takes `{ keys, told, mentions, all, why, pageUrl }` and posts one `buildComment` per ticket (skips tickets already in `draft.posted`); `getPageView` fills `draft.people` from Jira and `draft.reviewer` from the signed-in user each time (never stored); `postDraft` and `closeDraft` log the decision and make the doc's functions what the edit says (`nextReady`). `setFlags` and the `postFails` switch are gone.
 - Now (U3): `readPage` puts a learn job on the queue and returns at once; the window calls `getJob` every 3 s, and a job waiting over 4 minutes counts as failed (Forge's 25 s limit, N-2). `getPageView` says `budgetUsed`. `saveLearned` takes `{ fns }`. Now (U5): an edit puts a change check on the same queue (`{ pageId, kind: 'change' }`); while it runs the page is in review with no draft and the window shows "Checking the Edit…", asking `getPageView` every 3 s; a check over 4 minutes becomes Couldn't Check the Edit; `retryCheck` queues it again; a held edit is checked when Docs in This Space opens with budget left.
 
 **Triggers** (U1, built 3 Dec in `src/events.ts`; `noticeEdit` is shared with `listDocs`; `src/confluence.ts` asks Confluence for one page or one person): `trigger` module on `avi:confluence:updated:page`. It acts only on a page whose record is Ready (or already has a change to review); Writing and Not Requirement Specs pages are left alone. `listDocs` also compares each ready page's version, so an edit whose event never came is still found (N-5).

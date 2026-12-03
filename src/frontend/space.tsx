@@ -5,7 +5,6 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box,
   Button,
-  Checkbox,
   DynamicTable,
   Heading,
   Icon,
@@ -35,7 +34,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke, view as bridgeView } from '@forge/bridge';
 import { stateText } from '../types';
-import type { AskedQuestion, Flags, FnRow, Letter, PageState, SpaceView } from '../types';
+import type { AskedQuestion, FnRow, Letter, PageState, SpaceView } from '../types';
 import { AiTag, budgetLine, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken } from './ui';
 import { PageWindow } from './window';
 
@@ -67,10 +66,6 @@ const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined,
 const FieldTitle = ({ children }: { children: string }) => <Text size="small" weight="semibold" color="color.text.subtle">{children}</Text>;
 type Pick = { label: string; value: string };
 
-const flagLabels: { key: keyof Flags; label: string }[] = [
-  { key: 'postFails', label: 'Posting fails on one ticket' },
-];
-
 
 // What a tab says when there isn't enough learned yet.
 const NotYet = ({ title, children }: { title: string; children: string }) => (
@@ -84,7 +79,6 @@ const NotYet = ({ title, children }: { title: string; children: string }) => (
 
 const startHint = "Mark a doc as ready when it's done.";
 
-const when = () => '{dateTime}';
 
 // Column titles, with optional widths in % so IDs and names don't break mid-word.
 // A column title can carry the purple AI tag (e.g. "What It Does" learned by the AI).
@@ -204,7 +198,7 @@ const App = () => {
   }
   if (!view) return <Spinner label="Loading Mise en Place" />;
 
-  const { budget, flags } = view;
+  const { budget } = view;
   const menu = menuPick ?? (focus || view.matrix.fns.length ? DOCS : START);
 
   const link = (path: string, text: string) => <Text><Link href={`${site}${path}`} openNewTab>{text}</Link></Text>;
@@ -380,10 +374,10 @@ const App = () => {
   const logRows = view.changeLog.filter((c) => has(c.title, c.headline, c.why, ...c.tickets)).map((c, i) => ({
     key: `${c.at}-${i}`,
     cells: [
-      { key: 'When', content: <Text size="small">{when()}</Text> },
-      { key: 'Doc', content: <Text>{`${c.title}, version {fromVersion} → {toVersion}`}</Text> },
+      { key: 'When', content: <Text size="small">{new Date(c.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Text> },
+      { key: 'Doc', content: <Text>{`${c.title}, version ${c.fromVersion} → ${c.toVersion}`}</Text> },
       { key: 'What Changed', content: <Text>{c.headline}</Text> },
-      { key: 'Why', content: c.why ? <Text>{'{why}'}</Text> : <Muted>—</Muted> },
+      { key: 'Why', content: c.why ? <Text>{c.why}</Text> : <Muted>—</Muted> },
       {
         key: 'Decision',
         content: (
@@ -696,17 +690,6 @@ const App = () => {
         <Stack space="space.050">
           <Heading size="small">Prototype Controls</Heading>
           <Muted>Only in this prototype, to show the rare states. The real app has none of these.</Muted>
-        </Stack>
-        <Stack space="space.050">
-          {flagLabels.map((f) => (
-            <Checkbox
-              key={f.key}
-              label={f.label}
-              isChecked={flags[f.key]}
-              isDisabled={busy}
-              onChange={() => call('setFlags', { flags: { ...flags, [f.key]: !flags[f.key] } })}
-            />
-          ))}
         </Stack>
         {view.functions.map((p) => (
           <Inline key={p.pageId} space="space.100" alignBlock="center" shouldWrap>
