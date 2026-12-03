@@ -36,7 +36,9 @@ vi.mock('@forge/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('@forge/api')>();
   const calls = { requestConfluence: vi.fn(), requestJira: vi.fn() };
   const api = { ...real.default, asUser: () => calls, asApp: () => calls };
-  return { ...real, default: api, asUser: api.asUser, asApp: api.asApp };
+  // The environment the app runs in: development, as on the developer site; a test can say otherwise.
+  const getAppContext = vi.fn(() => ({ environmentType: 'DEVELOPMENT' }));
+  return { ...real, default: api, asUser: api.asUser, asApp: api.asApp, getAppContext };
 });
 
 // What the screens call (for screen tests in later units).

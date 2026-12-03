@@ -111,7 +111,7 @@ export type ChangeEntry = {
 };
 
 // One known doc on the app page: the function list and the traceability rows come from these.
-// The AI's question about what a doc doesn't say yet (P4: mock; P6: from the AI's reading).
+// The AI's question about what a doc doesn't say yet (from the AI's reading).
 // A question from a gap in the CRUD Check has no doc: `table` names the gap's table instead.
 // `letter` is the missing C/R/U/D the gap question is about; `at` is when the AI asked it; `spaceId` keeps it in its project (US-25).
 export type Question = { id: string; spaceId: string; pageId: string; doc: string; text: string; table?: string; letter?: Letter; at: string };

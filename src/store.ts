@@ -1,4 +1,4 @@
-// The only file that reads or writes Forge storage (KVS): pages, AI jobs, AI spend, the sample, and the prototype keys still left.
+// The only file that reads or writes Forge storage (KVS): pages, AI jobs, AI spend, the sample, the change log and the AI's questions.
 import { kvs, WhereConditions } from '@forge/kvs';
 import type { Known } from './sampleLoad';
 import type { Answer, ChangeEntry, Draft, Found, Learned, PageState, Question } from './types';
@@ -69,17 +69,8 @@ export const getAnswer = (id: string) => kvs.get<Answer>(`answer:${id}`);
 export const putAnswer = (id: string, a: Answer) => kvs.set(`answer:${id}`, a);
 export const deleteAnswer = (id: string) => kvs.delete(`answer:${id}`);
 
+// Reset Everything (development only): every key the app has saved on this site.
 export async function resetAll() {
-  for (const p of await allPages()) await kvs.delete(`page:${p.pageId}`);
-  for (const { key } of await byPrefix('job:')) await kvs.delete(key);
-  await kvs.delete('pages'); // the old id list, before U1
-  await kvs.delete('flags'); // the old prototype switches
-  for (const { key } of await byPrefix('sample:')) await kvs.delete(key);
-  await kvs.delete('sampleLoaded'); // the old flag, before U2
-  await kvs.delete('changeLog'); // the old single key, before U6
-  for (const { key } of await byPrefix('change:')) await kvs.delete(key);
+  for (const prefix of ['page:', 'job:', 'sample:', 'change:', 'question:', 'answer:']) for (const { key } of await byPrefix(prefix)) await kvs.delete(key);
   await kvs.delete('notReq');
-  for (const prefix of ['question:', 'answer:']) for (const { key } of await byPrefix(prefix)) await kvs.delete(key);
-  await kvs.delete('answers'); // the old single keys, before U4
-  await kvs.delete('answered');
 }

@@ -1,6 +1,6 @@
 // The backend the screens call with invoke(). Real: pages, Learn with the AI (U3), the sample, the change check (U5), posting to Jira (U6).
 import Resolver from '@forge/resolver';
-import api, { assumeTrustedRoute, route } from '@forge/api';
+import api, { assumeTrustedRoute, getAppContext, route } from '@forge/api';
 import { budgetLeft, cap, MODEL_NAME } from '../ai';
 import { aiJobs, startCheck } from '../checkEdit';
 import { getPageInfo, userName } from '../confluence';
@@ -325,15 +325,10 @@ resolver.define('answerQuestion', async ({ payload }) => {
   return { ok: true };
 });
 
-// ---- Prototype controls (P4 only) ----
-
-resolver.define('resetPage', async ({ payload }) => {
-  const rec = await store.getPage((payload as { pageId: string }).pageId);
-  if (rec) await store.putPage({ ...rec, state: 'writing', fns: undefined, draft: undefined });
-  return { ok: true };
-});
+// ---- Development only (§6 Q13): Reset Everything, for tests and the demo video. A judge's site runs production, where it does nothing. ----
 
 resolver.define('resetAll', async () => {
+  if (getAppContext().environmentType !== 'DEVELOPMENT') return { ok: false };
   await store.resetAll();
   return { ok: true };
 });

@@ -1,6 +1,6 @@
 // S-05 App page (confluence:spacePage): the AI budget, then a menu inside the app. Docs in This Space lists every page
 // and marks docs as ready, and Questions From the AI tracks what the docs don't say yet; What the App Has Learned has the CRUD matrix, data dictionary, function list, light
-// traceability, CRUD check and change log; Try It has the sample data and the prototype controls.
+// traceability, CRUD check and change log; Try It has Get Started (and Reset Everything, in development only).
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box,
@@ -32,7 +32,7 @@ import ForgeReconciler, {
   useProductContext,
   xcss,
 } from '@forge/react';
-import { invoke, view as bridgeView } from '@forge/bridge';
+import { invoke, router, view as bridgeView } from '@forge/bridge';
 import { stateText } from '../types';
 import type { AskedQuestion, FnRow, Letter, PageState, SpaceView } from '../types';
 import { AiTag, budgetLine, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken } from './ui';
@@ -56,7 +56,7 @@ const LEARNED = ['CRUD Matrix', 'Data Dictionary', 'Function List', 'Traceabilit
 const menuGroups = [
   { title: 'Docs', items: [DOCS, QUESTIONS] },
   { title: 'What the App Has Learned', items: LEARNED },
-  { title: 'Try It', items: [START, 'Prototype Controls'] },
+  { title: 'Try It', items: [START] },
 ];
 type Doc = { pageId: string; title: string; state: PageState; notReq: boolean };
 const COLS = 10; // tables shown at once in the CRUD Matrix
@@ -136,6 +136,7 @@ const App = () => {
   const [qFind, setQFind] = useState('');
   const [answering, setAnswering] = useState<AskedQuestion | null>(null);
   const [seeing, setSeeing] = useState<AskedQuestion | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const refresh = () =>
     invoke<SpaceView>('getSpaceView')
@@ -401,6 +402,12 @@ const App = () => {
     { title: 'See the Comment in Jira', line: 'Open a ticket to see what the team gets.', done: false },
   ];
   const now = steps.findIndex((st) => !st.done);
+  const readyDoc = view.functions.find((f) => f.state === 'ready');
+  // From the newest post: a ticket of another doc (one nobody linked to the edit), else the edited doc's own.
+  const lastPost = view.changeLog.find((c) => c.outcome === 'Posted');
+  const ownTickets = view.functions.filter((f) => f.pageId === lastPost?.pageId).flatMap((f) => f.tickets);
+  const postedTicket = lastPost?.tickets.find((t) => !ownTickets.includes(t)) ?? lastPost?.tickets[0];
+  const dev = ctx?.environmentType === 'DEVELOPMENT';
   const stepAction = (i: number) =>
     i === 0 ? (
       <Stack space="space.100">
@@ -424,6 +431,10 @@ const App = () => {
       </Stack>
     ) : i === 1 || i === 3 ? (
       <Button appearance="primary" onClick={() => setMenu(DOCS)}>Open Docs in This Space</Button>
+    ) : i === 2 && readyDoc ? (
+      <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(`${site}/wiki/pages/viewpage.action?pageId=${readyDoc.pageId}`)}>Open a Ready Doc</Button>
+    ) : i === 4 && postedTicket ? (
+      <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(`${site}/browse/${postedTicket}`)}>{`Open ${postedTicket} in Jira`}</Button>
     ) : null;
   const getStarted = (
     <Stack space="space.200">
@@ -446,6 +457,24 @@ const App = () => {
           </Inline>
         </Box>
       ))}
+      {dev && (
+        <Box xcss={sunken}>
+          <Stack space="space.100">
+            <Muted>Development only: deletes everything Mise en Place saved on this site. The AI spend stays.</Muted>
+            {/* Nothing is deleted on the first click: it asks once more, with a red button. */}
+            {confirmReset ? (
+              <Inline space="space.100">
+                <Button appearance="subtle" onClick={() => setConfirmReset(false)}>Cancel</Button>
+                <Button appearance="danger" isDisabled={busy} onClick={() => { setConfirmReset(false); setMenu(null); call('resetAll').then(loadDocs); }}>Yes, Reset Everything</Button>
+              </Inline>
+            ) : (
+              <Inline>
+                <Button appearance="subtle" onClick={() => setConfirmReset(true)}>Reset Everything</Button>
+              </Inline>
+            )}
+          </Stack>
+        </Box>
+      )}
     </Stack>
   );
 
@@ -684,32 +713,8 @@ const App = () => {
     }),
   };
 
-  const controls = (
-    <Box xcss={sunken}>
-      <Stack space="space.200">
-        <Stack space="space.050">
-          <Heading size="small">Prototype Controls</Heading>
-          <Muted>Only in this prototype, to show the rare states. The real app has none of these.</Muted>
-        </Stack>
-        {view.functions.map((p) => (
-          <Inline key={p.pageId} space="space.100" alignBlock="center" shouldWrap>
-            <Text>{p.title}</Text>
-            <Button spacing="compact" appearance="subtle" isDisabled={busy} onClick={() => call('resetPage', { pageId: p.pageId }).then(loadDocs)}>
-              Back to Writing
-            </Button>
-          </Inline>
-        ))}
-        <Inline>
-          <Button appearance="subtle" isDisabled={busy} onClick={() => { setMenu(null); call('resetAll').then(loadDocs); }}>
-            Reset Everything
-          </Button>
-        </Inline>
-      </Stack>
-    </Box>
-  );
-
   const shownView =
-    menu === DOCS ? docsView : menu === QUESTIONS ? questionsView : menu === START ? getStarted : menu === 'Prototype Controls' ? controls : learnedView(menu, learnedBodies[menu]);
+    menu === DOCS ? docsView : menu === QUESTIONS ? questionsView : menu === START ? getStarted : learnedView(menu, learnedBodies[menu]);
 
   return (
     <Box xcss={page}>

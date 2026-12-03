@@ -165,7 +165,7 @@ describe('what writes to Jira (T-6.9)', () => {
     const space = { extension: { space: { id: 's1' } } };
     const as = (functionKey: string, payload: object = { pageId: 'p1' }) => handler({ call: { functionKey, payload }, context: space } as never, { principal: { accountId: 'me' } } as never);
     vi.mocked(api.asUser().requestConfluence).mockResolvedValue(ok({ results: [], title: 'Place order', spaceId: 's1' }));
-    for (const key of ['getPageView', 'getSpaceView', 'listDocs', 'readCost', 'getJob', 'retryCheck', 'setNotReq', 'answerQuestion', 'resetPage']) await as(key, { pageId: 'p1', on: true, id: 'q', action: 'Not Needed' }).catch(() => {});
+    for (const key of ['getPageView', 'getSpaceView', 'listDocs', 'readCost', 'getJob', 'retryCheck', 'setNotReq', 'answerQuestion']) await as(key, { pageId: 'p1', on: true, id: 'q', action: 'Not Needed' }).catch(() => {});
     await as('closeDraft', { pageId: 'p1', outcome: 'waiting' });
     await as('closeDraft', { pageId: 'p1', outcome: 'closed' });
     expect(jira.mock.calls.filter((c) => (c[1] as { method?: string } | undefined)?.method)).toEqual([]);
