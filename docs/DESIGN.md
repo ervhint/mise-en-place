@@ -68,7 +68,7 @@ Marks used below:
 | --- | --- | --- |
 | US-50 | As anyone on the team, I want to ask the app's Rovo agent whether a change touches my function (for example "Does the phone-number change touch my function?") and get an answer with links, so that I don't have to ask the BA. | Should |
 | US-51 | As a BA, I want the AI, knowing the whole project, to turn the gaps in my docs and what my docs don't say yet into questions, and to keep track of what I do with each one ("Ask the Client", "Comes in a Later Doc", "Not Needed", the client's answer), with "waiting for the client" shown on the affected tickets, so that nothing is missed. *(20 Nov, chat 07: the AI adds questions about what the docs don't say. 21 Nov, chat 08, Figma version 22: their own page, Docs → Questions From the AI, in three sections, New · Waiting for the Client · Closed; nothing disappears; the client's answer is typed in a window and seen again with "See the Answer"; Move Back. Built in 3.78–3.81. 3.82: each CRUD Check gap is a question too, written by the AI (mock text until P6), with a "CRUD Check" link back to its table; the AI doesn't ask the same thing twice. Not built: "waiting for the client" on the tickets; the AI re-checking the questions when a doc changes (a change can answer one or fill a gap) (P6).)* *(3 Dec, U9: built. A new doc or a decided change closes the open questions it answers, "Answered by a Doc" (window: Answer + "Written by the AI", Answered in, "Found on {date}."); a change's new questions go to New; each posted comment says "Waiting for the client: {question}" for its doc's waiting questions.)* *(21 Nov, P5: Must. Laras: "it's what we're going to build, it's the heart of everything".)* | Must |
-| US-52 | As a BA, I want a list of places in the ready docs that still say the old thing, with a link and a suggested fix, so that I can tidy them up. | Should · cut 2 Dec (Won't, PLAN §4) |
+| US-52 | As a BA, I want a list of places in the ready docs that still say the old thing, with a link and a suggested fix, so that I can tidy them up. | Should · cut 2 Dec, back 4 Dec (U10, PLAN §4) |
 | US-53 | As a BA, I want to click "Apply" on a simple fix, so that the app writes it into the page for me. | Could · cut 2 Dec (Won't, PLAN §4) |
 | US-54 | As someone who can edit a doc, I want to fix a misread cell on the matrix page, so that the matrix is right without telling anyone. | Could · cut 2 Dec (Won't, PLAN §4) |
 
@@ -89,7 +89,7 @@ Marks used below:
 | S-06 | **Jira comment** (not our screen; we design its words, `src/comment.ts`) | a Jira comment posted by the app | US-20 |
 | S-07 | **Rovo agent** (Rovo's own chat; we write the instructions and actions) | `rovo:agent` | US-50 |
 
-Not built yet (Should/Could): old-thing places (US-52), "Apply" (US-53), cell fixes (US-54), the Rovo agent (US-50).
+Not built yet (Should/Could): old-thing places (US-52, U10 from 4 Dec), "Apply" (US-53), cell fixes (US-54). The Rovo agent (US-50) was built in U8.
 
 ### States each screen has
 

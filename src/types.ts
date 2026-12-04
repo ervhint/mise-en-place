@@ -70,7 +70,13 @@ export type Draft = {
   answered?: Found[]; // open questions the change answers (U9): closed when the BA decides
   questions?: string[]; // new questions the change raises (U9): in New when the BA decides
   waiting?: Record<string, string[]>; // questions waiting for the client, by the doc that asked (AC-9.2); read each time, never stored
+  places?: Place[]; // U10: other ready docs that still say the old thing; missing when no other doc was read
+  placesRead?: number; // U10: set only when the size limit stopped the reading: how many of placesOf docs were read
+  placesOf?: number;
 };
+
+// U10: one place in another ready doc that still says the old thing, in the AI's words.
+export type Place = { pageId: string; title: string; where: string; says: string; fix: string };
 
 export type PageView = {
   pageId: string;

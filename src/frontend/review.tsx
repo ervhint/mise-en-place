@@ -56,12 +56,17 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
   const [showAll, setShowAll] = useState(false);
   const [more, setMore] = useState<Record<string, boolean>>({}); // groups of people opened past the first 5
   const [added, setAdded] = useState<string[]>([]); // maybe-affected functions the BA chose to tell too
+  const [allPlaces, setAllPlaces] = useState(false);
   // Reopened after a partial post: go straight back to it, so nothing is posted twice.
   const before = draft.posted ?? [];
   const [phase, setPhase] = useState<Phase>(before.length ? 'partial' : 'draft');
   const [result, setResult] = useState({ posted: before, failed: draft.affected.flatMap((a) => a.tickets).filter((k) => !before.includes(k)) });
 
   const maybe = draft.maybe ?? [];
+  const places = draft.places;
+  // Past the size limit the AI read only some of the docs: the line says how many (U10).
+  const readLine = `The AI read ${draft.placesOf ? `${draft.placesRead} of the ${draft.placesOf}` : 'the'} ready docs of the functions affected. Fix these in Confluence; they are not posted to Jira.`;
+  const step = places ? 1 : 0; // section 3 moves Why and Who Is Informed down one (Figma version 24)
   const told = [...affected, ...maybe.filter((m) => added.includes(m.id))];
   const toldTickets = [...new Set(told.flatMap((a) => a.tickets))].sort(); // ponytail: plain sort puts CLINIC-10 before CLINIC-2; fine for a list of keys
   const n = told.length;
@@ -271,8 +276,50 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
             )}
           </Stack>
 
+          {places && (
+            <Stack space="space.150">
+              <Inline space="space.100" alignBlock="baseline" shouldWrap>
+                <Heading size="medium">{`3. Other Docs That Still Say the Old Thing (${places.length})`}</Heading>
+                <AiTag>Found by the AI</AiTag>
+              </Inline>
+              {places.length > 0 ? (
+                <Stack space="space.100">
+                  <Muted>{readLine}</Muted>
+                  <Stack space="space.0">
+                    <Box xcss={divider} />
+                    {(allPlaces ? places : places.slice(0, FIRST)).map((p, i) => (
+                      <Stack key={i} space="space.0">
+                        <Box xcss={fnRow}>
+                          <Stack space="space.0">
+                            <Inline space="space.100" alignBlock="baseline" shouldWrap>
+                              <Link href={`${ctx?.siteUrl ?? ''}/wiki/pages/viewpage.action?pageId=${p.pageId}`} openNewTab>{p.title}</Link>
+                              <Text color="color.text.subtle">{p.where}</Text>
+                            </Inline>
+                            <Text>{`Says: "${p.says}"`}</Text>
+                            <Text color="color.text.subtle">{`Suggested fix: ${p.fix}`}</Text>
+                          </Stack>
+                        </Box>
+                        <Box xcss={divider} />
+                      </Stack>
+                    ))}
+                  </Stack>
+                  {places.length > FIRST && !allPlaces && (
+                    <Inline>
+                      <Button appearance="subtle" onClick={() => setAllPlaces(true)}>{`Show ${places.length - FIRST} More`}</Button>
+                    </Inline>
+                  )}
+                </Stack>
+              ) : (
+                <Stack space="space.100">
+                  {draft.placesOf && <Muted>{readLine}</Muted>}
+                  <Text>No other ready doc still says the old thing.</Text>
+                </Stack>
+              )}
+            </Stack>
+          )}
+
           <Stack space="space.150">
-            <Heading size="medium">3. Why (Optional)</Heading>
+            <Heading size="medium">{`${3 + step}. Why (Optional)`}</Heading>
             <Muted>It helps the team understand the change. You can leave it empty.</Muted>
             <Stack space="space.050">
               <Label labelFor="source">Where It Came From</Label>
@@ -285,7 +332,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
           </Stack>
 
           <Stack space="space.150">
-            <Heading size="medium">4. Who Is Informed</Heading>
+            <Heading size="medium">{`${4 + step}. Who Is Informed`}</Heading>
             <Muted>Assignees get an @mention. Tick a watcher only if they need to act.</Muted>
             {toldTickets.length > 0 && people.length === 0 && <Text>No one is assigned to or watching these tickets.</Text>}
             {people.length <= GROUPED ? people.map(person) : (

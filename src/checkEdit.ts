@@ -7,7 +7,7 @@ import { getPageBody, ticketsIn } from './confluence';
 import { answered, ANSWER_RULE, args, clean, notAskedBefore, keepAnswered, LETTERS, projectMemory, questionMemory, saveFunctions } from './learnDoc';
 import type { AiFn } from './learnDoc';
 import * as store from './store';
-import type { Affected, Detail, Draft, Learned, Row } from './types';
+import type { Affected, Detail, Draft, Learned, Place, Row } from './types';
 
 export const aiJobs = new Queue({ key: 'ai-jobs' });
 
@@ -90,6 +90,20 @@ const saveImpact = {
             required: ['id', 'howItRelates', 'line', 'check'],
           },
         },
+        places: {
+          type: 'array',
+          description: 'Places in the "Other docs" that still say what the change replaced. Empty when none or when no other docs are given',
+          items: {
+            type: 'object',
+            properties: {
+              pageId: { type: 'string', description: 'The pageId of the doc, exactly as given in "Other docs"' },
+              where: { type: 'string', description: 'Where in the doc, in a few words a reader can find (a heading, a table row, a step)' },
+              says: { type: 'string', description: 'What it says now, quoted from the doc' },
+              fix: { type: 'string', description: 'The suggested fix, in a few words' },
+            },
+            required: ['pageId', 'where', 'says', 'fix'],
+          },
+        },
       },
       required: ['affected', 'maybe'],
     },
@@ -99,6 +113,7 @@ const saveImpact = {
 const IMPACT_SYSTEM = `You are the business analyst of this project. A requirement doc changed. The project's CRUD matrix found the functions that use the changed data ("Affected").
 For each of them, write what the change may mean for it and what its team should check, knowing the whole project.
 Then list, from "Other functions" only, the ones the change may still touch, with how each relates. List none when none.
+Last, read "Other docs" (the lines of the other docs of the affected functions that name the changed data) and list every place that still says what the change replaced, with a suggested fix. List none when none.
 Answer with the save_impact tool.`;
 
 const same = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -124,6 +139,34 @@ export function lookup(learned: (Learned & { id: string })[], changes: { table: 
 }
 
 const text = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
+
+// U10: storage format to plain text; table cells split by " | ".
+const plain = (html: string) =>
+  html
+    .replace(/<\/t[dh]>/g, ' | ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*\|\s*$/, '')
+    .trim();
+
+// U10 (logic §7 step 2): a doc's paragraphs, list lines and table rows that name the changed data by any of its names,
+// each under its heading. Only these go to the AI, so a big doc costs a few lines, not the whole page.
+// ponytail: a sentence that means the field without naming it ("it") is missed; the whole paragraph or row around a name is sent.
+export function linesNaming(html: string, names: string[]): string[] {
+  const want = names.filter(Boolean).map((n) => n.toLowerCase());
+  let heading = '';
+  return [...html.matchAll(/<(h[1-6]|tr|li|p)\b[^>]*>([\s\S]*?)<\/\1>/g)].flatMap(([, tag, inner]) => {
+    const line = plain(inner);
+    if (tag[0] === 'h') {
+      heading = line;
+      return [];
+    }
+    return line && want.some((n) => line.toLowerCase().includes(n)) ? [heading ? `${heading}: ${line}` : line] : [];
+  });
+}
+
+const LINES_MAX = 40000; // characters of lines sent per check (about $0.05 on Opus 5.5); past it, the draft says how many docs were read
 
 // Puts an edit on the queue to be checked, or holds it when the AI budget is used up. The old draft goes (US-16).
 export async function startCheck(rec: store.PageRecord, edit: Draft['page']): Promise<store.PageRecord> {
@@ -168,12 +211,33 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Dra
     .flatMap((p) => p.fns!.map((f) => ({ ...f, id: `${p.pageId}/${f.fn}` })));
   const sure = lookup(learned, details);
   const others = learned.filter((f) => !sure.some((s) => s.id === f.id));
+  // U10: the other docs of the affected functions, each once, as they are now: the ones with the most affected functions
+  // first, then A to Z. Only their lines that name the changed data are sent, up to LINES_MAX characters.
+  const docOf = (id: string) => id.slice(0, id.indexOf('/'));
+  const fnCount = (pageId: string) => sure.filter((s) => docOf(s.id) === pageId).length;
+  const docIds = [...new Set(sure.map((s) => docOf(s.id)))].filter((id) => id !== rec.pageId).sort((a, b) => fnCount(b) - fnCount(a));
+  const names = [...new Set(details.flatMap((c) => [c.field || c.table, ...learned.flatMap((f) => f.rows.filter((r) => uses(r, c)).flatMap((r) => [r.field, r.alias ?? '']))]))];
+  const docs: { pageId: string; title: string; lines: string[] }[] = [];
+  let size = 0;
+  let read = 0;
+  for (const pageId of docIds) {
+    const d = await getPageBody(pageId).catch(() => null); // a doc Confluence can't give (deleted, no access) is skipped
+    if (!d) continue;
+    const lines = linesNaming(d.body, names);
+    const n = lines.join('\n').length;
+    if (read && size + n > LINES_MAX) break;
+    size += n;
+    read++;
+    if (lines.length) docs.push({ pageId, title: d.title, lines });
+  }
   const res2 = await askAI({
     messages: [
       { role: 'system', content: IMPACT_SYSTEM },
       {
         role: 'user',
-        content: `The change to "${after.title}": ${draft.headline}\n${JSON.stringify(details)}\n\nAffected: ${JSON.stringify(sure.map((s) => ({ ...s, purpose: learned.find((f) => f.id === s.id)?.purpose })))}\n\nOther functions: ${JSON.stringify(others.map((f) => ({ id: f.id, purpose: f.purpose, rows: f.rows })))}`,
+        content: `The change to "${after.title}": ${draft.headline}\n${JSON.stringify(details)}\n\nAffected: ${JSON.stringify(sure.map((s) => ({ ...s, purpose: learned.find((f) => f.id === s.id)?.purpose })))}\n\nOther functions: ${JSON.stringify(others.map((f) => ({ id: f.id, purpose: f.purpose, rows: f.rows })))}\n\nOther docs: ${
+          docs.map((d) => `\n\npageId ${d.pageId}, "${d.title}", its lines that name the changed data:\n${d.lines.map((l) => `- ${l}`).join('\n')}`).join('') || 'none'
+        }`,
       },
     ],
     tools: [saveImpact],
@@ -181,7 +245,7 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Dra
     max_completion_tokens: 8000,
   });
   type Said = { id?: string; line?: string; check?: string; howItRelates?: string };
-  const said = (args(res2) ?? {}) as { affected?: Said[]; maybe?: Said[] };
+  const said = (args(res2) ?? {}) as { affected?: Said[]; maybe?: Said[]; places?: Partial<Record<keyof Place, string>>[] };
   draft.affected = sure.map((s) => {
     const a = said.affected?.find((x) => x.id === s.id);
     return { ...s, line: text(a?.line), check: text(a?.check) };
@@ -190,6 +254,14 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Dra
     const f = others.find((o) => o.id === m.id);
     return f ? [{ id: f.id, fn: f.fn, tickets: f.tickets, letters: [], data: '', uses: text(m.howItRelates), line: text(m.line), check: text(m.check) }] : [];
   });
+  if (read) {
+    if (read < docIds.length) Object.assign(draft, { placesRead: read, placesOf: docIds.length });
+    draft.places = (said.places ?? []).flatMap((p) => {
+      const doc = docs.find((d) => d.pageId === text(p.pageId));
+      const says = text(p.says);
+      return doc && says ? [{ pageId: doc.pageId, title: doc.title, where: text(p.where), says, fix: text(p.fix) }] : [];
+    });
+  }
   return draft;
 }
 

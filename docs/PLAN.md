@@ -181,7 +181,7 @@ The sample has one function per doc, one ticket per function, and a demo change 
 | C. Learn with the AI | U3, U4 | Mark the sample docs ready: the AI learns them, and the matrix, dictionary, function list, CRUD Check and questions are real |
 | D. Find, Review, Tell | U5, U6, U9 | Make the sample's demo change: See the Change finds the function nobody linked, Post puts one comment on each ticket in Jira, and the AI checks the open questions against the change and against each new doc it learns |
 | E. Ready for a judge | U7 | Get Started on an empty space, nothing pretend anywhere. **Checkpoint: the golden path works end to end** |
-| F. After the core (Should) | U8 (~~U10~~ cut 2 Dec) | The Rovo agent |
+| F. After the core (Should) | U8, U10 (cut 2 Dec, back 4 Dec) | The Rovo agent; See the Change lists the places in other ready docs that still say the old thing |
 | G. Only if time (Could) | ~~U11, U12~~ cut 2 Dec | — |
 
 ### Order and calendar
@@ -198,18 +198,19 @@ The sample has one function per doc, one ticket per function, and a demo change 
 | 8 | U9 Questions follow the docs and the changes | Sat 12 Dec | Opus 5.5 · medium (changes the AI's prompts at Learn and at the change check, like U3 and U5; was Sonnet until 3 Dec) |
 | 9 | U7 Ready for a judge | Sun 13 Dec | Opus 5.5 · medium (browser checks) |
 | 10 | U8 Ask It First (Rovo agent) | Mon 14 Dec, only if U7 is accepted | Sonnet 5.5 · medium |
+| 11 | U10 The Old Thing: places that still say it | Fri 4 – Sat 5 Dec (back 4 Dec; U0–U9 were done by 3 Dec) | Opus 5.5 · medium (changes the AI's prompt at the change check, like U5 and U9) |
 | — | The install link on a second site (§6 Q14) and the big sample set (For P7, below) | Tue 15 Dec | Opus 5.5 · medium (browser checks) |
-| — | ~~U10 The Old Thing, U11, U12~~ | cut 2 Dec: Won't (the video's "what's next") | — |
+| — | ~~U11, U12~~ | cut 2 Dec: Won't (the video's "what's next") | — |
 
 Then P7a test (Wed 16 – Fri 18 Dec, G6), P7b ship (Sat 19 – Sun 20 Dec, G7), and submit on Mon 21 Dec. Hard deadline: Wed 23 Dec, 03:00 WIB; Mon 21 – Wed 23 Dec is the spare time. The golden path should work by Sun 13 Dec (the brief's calendar said about 12 Dec).
 
-*New calendar, 2 Dec: U1 was due 23 Nov, and 23 Nov – 2 Dec went to the rule 27 rework. Each unit keeps the days it had (1 day up to 3h, 2 days for 4–5h); there were no days left for U10, U11 and U12.*
+*New calendar, 2 Dec: U1 was due 23 Nov, and 23 Nov – 2 Dec went to the rule 27 rework. Each unit keeps the days it had (1 day up to 3h, 2 days for 4–5h); there were no days left for U10, U11 and U12. 4 Dec: U0–U9 were done by 3 Dec, about 10 days ahead, so U10 is back (decisions log 2026-12-04); U11 and U12 stay cut.*
 
 **Why this order**
 - U1 and U2 need no AI, so they don't wait for the payment method. U1 also answers the riskiest question first: does Confluence's edit event really arrive? (§6 Q2). Every later step listens to it. (PROGRESS, chat 08: the first build unit reads the real change from the page versions.)
 - Then the golden path in its own order: Learn (U3, U4), Find (U5), Tell (U6), the questions after a change (U9), and the judge's start (U7).
 - US-51, the AI's questions, is a Must since 21 Nov (Laras: "it's the heart of everything"): U4 at Learn, U9 after a change. U9 keeps its number but is built before U7.
-- The one Should left, the Rovo agent (the Best Agents bonus), comes after the checkpoint. U10 (Should), U11 and U12 (Could) are cut (2 Dec).
+- The one Should left, the Rovo agent (the Best Agents bonus), comes after the checkpoint. U10 (Should) was cut on 2 Dec and is back on 4 Dec; U11 and U12 (Could) stay cut.
 - **Timebox (workflow rule 5):** P6 runs Thu 3 – Tue 15 Dec. From Sat 12 Dec (80% of P6), start no Should until U7 is accepted. If U7 isn't accepted by Mon 14 Dec, U8 is cut too, and the core is finished first.
 
 ### U0 — Test setup and architecture  (Must · setup)
@@ -341,10 +342,10 @@ Acceptance (Given/When/Then):
 - AC-9.3 (added 3 Dec) Given open questions in this space (New or Waiting for the Client), when the AI learns another doc, then the same reading also checks them: a question the doc answers, or a gap it fills, moves to Closed and says which doc answered it, shown the same way as AC-9.1. Nothing is deleted (the 21 Nov rule: nothing disappears), and the BA can move it back. No extra AI call.
 Tests: T-9.1 (e2e), T-9.2 (e2e), T-9.3 (unit + e2e)
 
-### U10 — The Old Thing: places that still say it  (Should · cut 2 Dec: Won't)
+### U10 — The Old Thing: places that still say it  (Should · cut 2 Dec, back 4 Dec)
 Covers: US-52      Screens: S-04 (a new part, drawn first)      Depends on: U5      Est: 3h
 Acceptance (Given/When/Then):
-- AC-10.1 Given a change, when it is checked, then the draft also lists the places in the other ready docs that still say the old thing, each with a link and a suggested fix. The AI reads only the docs of the affected functions, to keep the cost low.
+- AC-10.1 Given a change, when it is checked, then the draft also lists the places in the other ready docs that still say the old thing, each with a link and a suggested fix. The AI reads only the docs of the affected functions, to keep the cost low. *(4 Dec: and only their lines that name the changed data, up to 40,000 characters per check; decisions log 2026-12-04.)*
 - AC-10.2 Given the golden path's change, when it is checked, then the extra cost is written in §5.
 Tests: T-10.1 (e2e), T-10.2 (review)
 Not now (proposal, §6 Q15): edits to those pages joining the same draft.
@@ -376,7 +377,7 @@ Tests: T-12.1 (e2e), T-12.2 (unit)
 | US-11 | U6 | US-20 | U6 | US-51 | U4, U9 |
 | US-25 | U1, U4, U6 | | | | |
 
-Should: US-50 → U8; US-52 → U10 (cut 2 Dec). Could: US-53 → U11, US-54 → U12 (both cut 2 Dec). Removed: US-03, US-07, US-22.
+Should: US-50 → U8; US-52 → U10 (cut 2 Dec, back 4 Dec). Could: US-53 → U11, US-54 → U12 (both cut 2 Dec). Removed: US-03, US-07, US-22.
 
 ### For P7 (don't forget)
 - **The setup instructions (README) say: "Use one Confluence space per project."** Some teams keep several projects in one space, and Mise en Place keeps one matrix per space (US-25; DESIGN §5, round 10). Checked by T-P7.7.
@@ -428,6 +429,9 @@ Should: US-50 → U8; US-52 → U10 (cut 2 Dec). Could: US-53 → U11, US-54 →
 | 2026-12-02 | T-3.9 (AC-3.9): Haiku 5.5, Sonnet 5.5 and Opus 5.5 each read the 5 sample docs once. Cost per reading: Haiku $0.0015, Sonnet $0.006, Opus $0.014. All three linked "patient mobile" to Phone number and kept the tickets right. Opus was the most complete (Book appointment creates and reads Date and time; Cancel appointment reads Date and time) and copied the doc's words exactly ("patient mobile"); Sonnet missed one or two reads; Haiku missed more. Golden path (5 readings + 1 check) costs well under N-3's $0.50 on any of them. Laras picked Opus 5.5 for learning (§6 Q3): readings happen once per doc, so quality matters more than the extra cent | Run on the developer site through a temporary web trigger, removed after; Laras: "opus is too pricey but fit my needed", Claude recommended Opus 
 | 2026-12-02 | T-5.7 (AC-5.7, N-3): a change check (two AI calls, Opus 5.5) costs about $0.05 (3 checks on Register patient: $0.14). Golden path: 5 readings × $0.014 + 1 check ≈ $0.12, under $0.50 | Measured on the developer site with the sample's demo change (7.14.0–7.16.0) |
 | 2026-12-03 | U9 also checks the open questions when a new doc is learned (AC-9.3): a question the doc answers moves to Closed and names the doc; nothing deleted, no extra AI call. U9 is 3h now (still Sat 12 Dec) and built on Opus 5.5 · medium, since it changes the AI's prompts (workflow V18 §9: Opus for judgment; U3 and U5 were Opus) | Laras, testing U4 on her own Stock Management space: questions pile up and "some of them might be answered" by later docs; "i think yes, and the model to do it should change as well" |
+| 2026-12-04 | U10 (The Old Thing, US-52) is back, built after U8: See the Change also lists the places in the other ready docs that still say the old thing, each with a link and a suggested fix; the AI reads only the docs of the affected functions. U11 and U12 stay cut; §6 Q15 (edits to those pages joining the same draft) stays Not now | U0–U9 were done and pushed by 3 Dec, about 10 days ahead of the calendar. Laras: "I think we should bring back U10" |
+| 2026-12-04 | The AI reads only the lines of the other docs that name the changed data (logic §7 step 2), not whole pages: each paragraph, list line or table row that names the field by any of its names (its own name, the other names the docs use), under its heading. All the affected docs are read, the ones with the most affected functions first, then A to Z, up to 40,000 characters of lines per check (about $0.05); past that the section says "The AI read {readCount} of the {docCount} ready docs of the functions affected." Known limit: a sentence that means the field without naming it ("it") is missed; the whole paragraph or row around a name is sent | Laras was afraid a cap of 10 docs would miss docs, and that whole pages would cost too much: "im affraid it could be more than 10 / but, if it's too big, it will hurt the cost"; then "ok" to lines only |
+| 2026-12-04 | T-10.2 (AC-10.2), measured on the developer site (Opus 5.5, a temporary log of each call's tokens, removed after): the old-thing places add no AI call. Whole pages (8.3.0): the second call took 2,049 tokens in with no other doc and about 3,100–3,200 with Low Stock Alert (a 3,165-character page): about 1,100 tokens more. Lines only (8.6.0): the same doc sends 3 lines, 536 characters; the second call took 2,179–2,193 tokens in: about 140 tokens more, $0.0006. With the places the AI writes out (about 150 tokens for 2 places, $0.003), **the extra cost per check is about $0.004 per other doc that names the field**, and at most about $0.05 + the places past the 40,000-character limit. Your Edit 1 + Edit 2 still finds both places in Low Stock Alert. A whole check on Item Master costs about $0.10 (it is a big doc); the golden path stays well under N-3's $0.50 | Measured 4 Dec, 8.3.0 and 8.6.0, `forge logs` |
 
 ## 6. Open questions
 
@@ -449,6 +453,6 @@ Should: US-50 → U8; US-52 → U10 (cut 2 Dec). Could: US-53 → U11, US-54 →
 | 12 | Where "waiting for the client" shows on a ticket (G2 question 4) | **Decided 3 Dec** (Laras: "Yes, build it"): one line in the comment the BA posts, "Waiting for the client: {question}", for each waiting question from that ticket's doc, after What to check; up to 10, then "…and N more waiting for the client". Nothing reaches Jira without the BA's click | U9 |
 | 13 | How to reset for tests and the demo video once Prototype Controls are gone | Keep "Reset Everything" only in the development environment; judges never see it | U7 |
 | 14 | Test the install link on a second site early, right after U7, instead of in P7 | Yes, once, on Tue 15 Dec, the day before P7a: it checks that Forge LLM and an install on both Confluence and Jira work for a judge | U7 |
-| 15 | Edits to the old-thing pages joining the same draft (logic §7, step 4) | Not now | U10 (cut 2 Dec) |
+| 15 | Edits to the old-thing pages joining the same draft (logic §7, step 4) | Not now (still, 4 Dec) | U10 |
 | 16 | Rovo chat is for the whole site: how does the agent know which space (project) a question is about? | It answers from the space whose docs match the question, names that space, and asks when two spaces match | U8 |
 | 17 | How many Jira tickets a function has (Shapes S6). Today: one per function, and its key is the function's ID (Function List, See the Change). A function with none already shows "Linked ticket: —" and "No Jira Ticket", but See the Change can't tell anyone for it | A function keeps every ticket its page links for it, and Post tells all of them. The Function List, Traceability, "Linked ticket" and See the Change show them all. Drawn for Laras first | U3 (the data), U6 (posting) |
