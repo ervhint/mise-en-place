@@ -182,6 +182,7 @@ The sample has one function per doc, one ticket per function, and a demo change 
 | D. Find, Review, Tell | U5, U6, U9 | Make the sample's demo change: See the Change finds the function nobody linked, Post puts one comment on each ticket in Jira, and the AI checks the open questions against the change and against each new doc it learns |
 | E. Ready for a judge | U7 | Get Started on an empty space, nothing pretend anywhere. **Checkpoint: the golden path works end to end** |
 | F. After the core (Should) | U8, U10 (cut 2 Dec, back 4 Dec) | The Rovo agent; See the Change lists the places in other ready docs that still say the old thing |
+| F2. The judge sees the change first (Must, added 6 Dec) | U13 | The app page opens on Changes to Review; the learned screens sit under How It Knows; a function from another doc says "From Another Doc" |
 | G. Only if time (Could) | ~~U11, U12~~ cut 2 Dec | — |
 
 ### Order and calendar
@@ -199,6 +200,7 @@ The sample has one function per doc, one ticket per function, and a demo change 
 | 9 | U7 Ready for a judge | Sun 13 Dec | Opus 5.5 · medium (browser checks) |
 | 10 | U8 Ask It First (Rovo agent) | Mon 14 Dec, only if U7 is accepted | Sonnet 5.5 · medium |
 | 11 | U10 The Old Thing: places that still say it | Fri 4 – Sat 5 Dec (back 4 Dec; U0–U9 were done by 3 Dec) | Opus 5.5 · medium (changes the AI's prompt at the change check, like U5 and U9) |
+| 12 | U13 The app page opens on the change | Mon 7 – Tue 8 Dec (added 6 Dec) | Sonnet 5.5 · medium (screens only: no AI prompt, no new storage) |
 | — | The install link on a second site (§6 Q14) and the big sample set (For P7, below) | Tue 15 Dec | Opus 5.5 · medium (browser checks) |
 | — | ~~U11, U12~~ | cut 2 Dec: Won't (the video's "what's next") | — |
 
@@ -362,6 +364,18 @@ Acceptance (Given/When/Then):
 - AC-12.1 Given the CRUD Matrix, when someone fixes a misread cell, then the fix is saved with who and when, nobody is told, and the fix is kept when the doc is read again.
 Tests: T-12.1 (e2e), T-12.2 (unit)
 
+### U13 — The app page opens on the change  (Must · demo-critical, added 6 Dec)
+Covers: US-17, US-19, the product rule "What a judge understands first" (AGENTS.md, §5 2026-12-05)      Screens: S-05 (the app page), S-04 section 2      Depends on: U5, U6, U7      Est: 3h
+Design: Figma version 25, https://www.figma.com/design/jXwanS62F7wfBu8HgJVxUO?node-id=75-2 (25a, 25b, 25c). No new feature: existing data and screens, a new order and new words (listed in the frame's note; Laras sees every built label before deploy).
+Acceptance (Given/When/Then):
+- AC-13.1 Given a space with at least one ready doc, when the app page opens, then it shows "Changes to Review ({changeCount})": one row per doc waiting for review (Change to Review, held, failed or still checking), with the doc (link), its versions and date, the AI's headline (Written by the AI), "{functionCount} functions" and "in {otherDocCount} other docs", and See the Change, which opens the existing window. A check still running shows "Checking the Edit…"; a failed or held one shows what Docs in This Space shows today. While no doc is ready, the page still opens on Get Started.
+- AC-13.2 Given no change waiting, then the page shows "Changes to Review (0)", the line "No change is waiting. When someone edits a ready doc, the app checks the edit and lists it here." and the button Open Docs in This Space.
+- AC-13.3 Given the side menu, then it has four groups in this order: Changes (Changes to Review, Change Log), Docs (Docs in This Space, Questions From the AI), How It Knows (CRUD Matrix, Data Dictionary, Function List, Traceability, CRUD Check), Try It (Get Started). Nothing is removed.
+- AC-13.4 Given the app page, then its top line is the pitch: "When one requirement doc changes, Mise en Place finds the other functions that use the same data, even in docs nobody linked, and tells their people on Jira. Nobody is told until you post it."
+- AC-13.5 Given See the Change, when an affected or maybe-affected function belongs to another doc than the edited one, then its row has the tag "From Another Doc" and the line "In {otherDocTitle}" with a link to that doc.
+- AC-13.6 Given the counts, then they are built for real data: 0, 1 and many waiting changes; "{otherDocCount}" counts distinct other docs; the list pages at 20 like the other tables.
+Tests: T-13.1 (e2e), T-13.2 (e2e), T-13.3 (e2e), T-13.4 (e2e), T-13.5 (unit + e2e), T-13.6 (unit)
+
 ### Every Must story has a unit
 
 | Story | Unit | Story | Unit | Story | Unit |
@@ -434,6 +448,7 @@ Should: US-50 → U8; US-52 → U10 (cut 2 Dec, back 4 Dec). Could: US-53 → U1
 | 2026-12-04 | T-10.2 (AC-10.2), measured on the developer site (Opus 5.5, a temporary log of each call's tokens, removed after): the old-thing places add no AI call. Whole pages (8.3.0): the second call took 2,049 tokens in with no other doc and about 3,100–3,200 with Low Stock Alert (a 3,165-character page): about 1,100 tokens more. Lines only (8.6.0): the same doc sends 3 lines, 536 characters; the second call took 2,179–2,193 tokens in: about 140 tokens more, $0.0006. With the places the AI writes out (about 150 tokens for 2 places, $0.003), **the extra cost per check is about $0.004 per other doc that names the field**, and at most about $0.05 + the places past the 40,000-character limit. Your Edit 1 + Edit 2 still finds both places in Low Stock Alert. A whole check on Item Master costs about $0.10 (it is a big doc); the golden path stays well under N-3's $0.50 | Measured 4 Dec, 8.3.0 and 8.6.0, `forge logs` |
 | 2026-12-05 | **What a judge understands first, and we stick with it:** Mise en Place follows a change through the data into docs nobody linked; the others only compare a doc with the tickets someone already linked to it. Pitch: "When one requirement doc changes, Mise en Place finds the other functions that use the same data, even in docs nobody linked, and tells their people on Jira." The app page, README, Devpost text and demo video lead with this moment; the matrix, dictionary and the rest come after it as "how it knows." No new features (Laras, same day); the remaining days go to making this clear | Code of 7 public Codegeist 2026 drift entries read 5 Dec: Driftwise (one epic ↔ its linked spec, on demand), SYNTRA (word match of requirement lines against linked tickets), TraceGate (hand-made link graph; its edit trigger acts on one demo page), TraceGuard (car-safety Jira link rules), DriftGuard AI (5 fixed payment keyword rules), Accord (AI judges a rewritten decision), Decision Tripwire (outside metrics). None follows the data into other docs or tells the people on their tickets. Laras: "i want the judge understand about this first … we need to stick with this" |
 | 2026-12-06 | The lookup also counts the same field (or its other name) in a **related table**: a table that another function uses together with the changed table. A whole-table change still finds only its own table. Fixed in code, not in the AI's prompt (8.9.0) | PRD test, 5 Dec (space FOOD): PRDs make one table per context (Order, Saved place), so the other PRDs came only as Maybe. With the fix: 3 sure (was 1), section 3 finds the old wording in Saved Places. Laras: "dont tell me with adding prompt"; "Same field in any table" was not taken: it would over-match common fields like status |
+| 2026-12-06 | New unit U13 (Must): the app page opens on Changes to Review, the menu gets four groups (Changes, Docs, How It Knows, Try It), the top line is the pitch, and See the Change tags a function from another doc. As drawn in Figma version 25 | Laras: "add new unit first"; the product rule of 5 Dec says the judge sees the change moment first. Screens only, built on Sonnet 5.5 · medium |
 
 ## 6. Open questions
 
