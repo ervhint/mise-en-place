@@ -121,10 +121,16 @@ const uses = (r: Row, c: { table: string; field: string }) =>
   same(r.entity, c.table) && (!c.field || !r.field || same(r.field, c.field) || same(r.alias, c.field));
 
 // The matrix lookup (§1 rule 3): every learned function that uses a changed field, by its name, by another name its doc
-// gives it, or by the whole table; with every letter it has on that data (Shapes S5).
+// gives it, or by the whole table; with every letter it has on that data (Shapes S5). Also the same field in a related
+// table: one that another function uses together with the changed table (docs name one thing differently, e.g. an
+// address on the order and in the address book).
 export function lookup(learned: (Learned & { id: string })[], changes: { table: string; field: string }[]): Omit<Affected, 'line' | 'check'>[] {
+  const related = (f: { id: string }, a: string, b: string) =>
+    learned.some((o) => o.id !== f.id && o.rows.some((x) => same(x.entity, a)) && o.rows.some((x) => same(x.entity, b)));
+  const near = (f: { id: string }, r: Row, c: { table: string; field: string }) =>
+    !!c.field && !!r.field && (same(r.field, c.field) || same(r.alias, c.field)) && related(f, c.table, r.entity);
   return learned.flatMap((f) => {
-    const rows = f.rows.filter((r) => changes.some((c) => uses(r, c)));
+    const rows = f.rows.filter((r) => changes.some((c) => uses(r, c) || near(f, r, c)));
     if (!rows.length) return [];
     const alias = rows.find((r) => r.alias)?.alias;
     return [{

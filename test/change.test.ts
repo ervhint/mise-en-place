@@ -62,6 +62,21 @@ describe('the lookup (T-5.2, T-5.9)', () => {
     expect(lookup(learned, [{ table: 'customer', field: 'Mobile' }]).map((a) => a.fn)).toEqual(['By other name', 'By table']);
     expect(lookup(learned, [{ table: 'Customer', field: '' }]).map((a) => a.fn)).toEqual(['By name', 'By other name', 'By table', 'Not using it']);
   });
+
+  it('finds the same field in a related table: one that another function uses together with the changed table', () => {
+    const docs = [
+      { ...fn('Pay', [{ entity: 'Invoice', field: 'Zip code', letters: ['C'] }, { entity: 'Address book', field: '', letters: ['R'] }]), id: 'a/Pay' },
+      { ...fn('Add an address', [{ entity: 'Address book', field: 'Zip code', letters: ['C'] }], ['K-2']), id: 'b/Add an address' },
+      { ...fn('Edit an address', [{ entity: 'Address book', field: 'Zip code', letters: ['R', 'U'], alias: 'postal code' }]), id: 'c/Edit an address' },
+      { ...fn('Plan a route', [{ entity: 'Route', field: 'Zip code', letters: ['R'] }]), id: 'd/Plan a route' },
+    ];
+    expect(lookup(docs, [{ table: 'Invoice', field: 'Zip code' }]).map((a) => [a.fn, a.letters])).toEqual([
+      ['Pay', ['C']],
+      ['Add an address', ['C']],
+      ['Edit an address', ['R', 'U']],
+    ]);
+    expect(lookup(docs, [{ table: 'Invoice', field: '' }]).map((a) => a.fn)).toEqual(['Pay']);
+  });
 });
 
 describe('an edit starts a check on the queue', () => {
