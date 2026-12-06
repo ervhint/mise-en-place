@@ -73,6 +73,7 @@ export type Draft = {
   places?: Place[]; // U10: other ready docs that still say the old thing; missing when no other doc was read
   placesRead?: number; // U10: set only when the size limit stopped the reading: how many of placesOf docs were read
   placesOf?: number;
+  docTitles?: Record<string, string>; // U13: the titles of the docs the affected functions come from, read each time, never stored
 };
 
 // U10: one place in another ready doc that still says the old thing, in the AI's words.
@@ -144,7 +145,11 @@ export type FnRow = {
   changes: number;
 };
 
+// U13: one doc waiting for review on the app page. headline and the counts are missing until the check is done.
+export type WaitingChange = { pageId: string; title: string; state: PageState; fromVersion: number; toVersion: number; editedAt: string; headline?: string; functionCount?: number; otherDocCount?: number };
+
 export type SpaceView = {
+  changes: WaitingChange[];
   sampleLoaded: boolean;
   functions: FnRow[];
   matrix: Matrix;

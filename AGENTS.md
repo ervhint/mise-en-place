@@ -72,6 +72,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 - `src/events.ts` (U1): the page-updated trigger; `noticeEdit` starts the change check.
 - `src/checkEdit.ts` (U5): the change check on the queue: `startCheck` (queue it, or hold it for the budget), `checkEdit` (two AI calls: `save_change`, then `save_impact`), `lookup` (the matrix lookup by field, other name or table, all letters kept). `aiJobs` (the queue) lives here.
 - `src/agent.ts` (U8): `readProject`, the Rovo agent's one action (GET, read only). It asks Confluence as the person for the spaces they can see and returns, per space: ready docs (link, readyBy), functions, tickets, data with letters, not-learned docs, the Change Log, the Waiting questions. The agent's prompt is `src/rovo/prompt.txt`.
+- `src/changes.ts` (U13): `waitingChanges`, the docs waiting for review (Change to Review, held, failed, still checking), newest edit first, for the app page's Changes to Review (`SpaceView.changes`). `getPageView` also gives the draft `docTitles` (page id → title, read each time, never stored) so See the Change can name the doc a function comes from.
 - `src/frontend/*.tsx`: UI Kit screens (Shared components below).
 
 **Storage keys** (Forge KVS, one key per record, docs/PLAN.md §3). Every record except `spend:` carries its `spaceId` (one space is one project, US-25).
@@ -88,6 +89,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 | `flags`, `changeLog` | old prototype keys | gone (U6, U7); `resetAll` no longer deletes them |
 
 **Resolvers** (screen calls, `src/resolvers/index.ts`)
+- Now (U13): `getSpaceView` returns `changes`; the app page opens on Changes to Review, and the menu has four groups (Changes, Docs, How It Knows, Try It).
 - Now: `getPageView`, `readPage`, `saveLearned`, `postDraft`, `closeDraft`, `retryCheck`, `listDocs`, `getSpaceView`, `loadSampleData`, `setNotReq`, `answerQuestion`; development only: `resetAll` (U7: it does nothing unless `getAppContext().environmentType` is DEVELOPMENT; `resetPage` is gone). Now (U6): `postDraft` takes `{ keys, told, mentions, all, why, pageUrl }` and posts one `buildComment` per ticket (skips tickets already in `draft.posted`); `getPageView` fills `draft.people` from Jira and `draft.reviewer` from the signed-in user each time (never stored); `postDraft` and `closeDraft` log the decision and make the doc's functions what the edit says (`nextReady`). `setFlags` and the `postFails` switch are gone.
 - Now (U3): `readPage` puts a learn job on the queue and returns at once; the window calls `getJob` every 3 s, and a job waiting over 4 minutes counts as failed (Forge's 25 s limit, N-2). `getPageView` says `budgetUsed`. `saveLearned` takes `{ fns }`. Now (U5): an edit puts a change check on the same queue (`{ pageId, kind: 'change' }`); while it runs the page is in review with no draft and the window shows "Checking the Edit…", asking `getPageView` every 3 s; a check over 4 minutes becomes Couldn't Check the Edit; `retryCheck` queues it again; a held edit is checked when Docs in This Space opens with budget left.
 

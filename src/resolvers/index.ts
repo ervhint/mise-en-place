@@ -10,6 +10,7 @@ import { addComment, assigneesOf, listProjects, peopleOn } from '../jira';
 import { SAMPLE } from '../sample';
 import { loadSample } from '../sampleLoad';
 import { addQuestions, closeAnswered, readCost } from '../learnDoc';
+import { waitingChanges } from '../changes';
 import { buildMatrix } from '../matrix';
 import * as store from '../store';
 import { notReqText, notReqTip, stateText, stateTip } from '../types';
@@ -59,10 +60,15 @@ resolver.define('getPageView', async ({ payload, context }): Promise<PageView> =
   if (rec.draft) {
     const d = rec.draft;
     const keys = [...new Set([...d.affected, ...d.maybe].flatMap((a) => a.tickets))];
-    rec = { ...rec, draft: { ...d, people: await peopleOn(keys).catch(() => []), reviewer: await userName((context as { accountId?: string }).accountId), waiting: await waitingFor(rec.spaceId) } };
+    rec = { ...rec, draft: { ...d, people: await peopleOn(keys).catch(() => []), reviewer: await userName((context as { accountId?: string }).accountId), waiting: await waitingFor(rec.spaceId), docTitles: await titlesOf(rec.spaceId) } };
   }
   return { ...rec, budgetUsed: !(await budgetLeft()) };
 });
+
+// Page id → title in a space, so See the Change can name the doc a function comes from (U13).
+async function titlesOf(spaceId = '') {
+  return Object.fromEntries((await store.allPages()).filter((p) => p.spaceId === spaceId).map((p) => [p.pageId, p.title]));
+}
 
 // Yes, Read It: the AI reads the page on the queue (Forge's 25 s limit); the window asks getJob every few seconds.
 resolver.define('readPage', async ({ payload, context }) => {
@@ -280,6 +286,7 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
     .filter((q) => q.spaceId === spaceId && !notReq.includes(q.pageId))
     .sort((a, b) => a.at.localeCompare(b.at));
   return {
+    changes: waitingChanges(pages),
     sampleLoaded: !!(await store.getSample(spaceId))?.done,
     functions,
     matrix,

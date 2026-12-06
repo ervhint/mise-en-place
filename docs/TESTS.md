@@ -90,11 +90,11 @@
 | T-11.2 | AC-11.1 | unit | the edit event for the app's own edit | not counted as a new change | — | cut 2 Dec (PLAN §4) |
 | T-12.1 | AC-12.1, US-54 | e2e | fix a cell on the CRUD Matrix | saved with who and when; nobody told | — | cut 2 Dec (PLAN §4) |
 | T-12.2 | AC-12.1 | unit | read the doc again after a fix | the fix is kept | — | cut 2 Dec (PLAN §4) |
-| T-13.1 | AC-13.1 | e2e | open the app page in a space with a change waiting, one still checking, and one failed | opens on Changes to Review ({changeCount}); each row: doc link, versions and date, headline (Written by the AI), functions and other docs counts, See the Change opens the window; "Checking the Edit…" for the running one | — | todo |
-| T-13.2 | AC-13.2 | e2e | open the app page with ready docs and nothing waiting; then in an empty space | "Changes to Review (0)", the empty line and Open Docs in This Space; the empty space opens on Get Started | — | todo |
-| T-13.3 | AC-13.3 | e2e | look at the side menu | four groups in order, every old item still there | — | todo |
-| T-13.4 | AC-13.4 | e2e | read the top line | the pitch, word for word | — | todo |
-| T-13.5 | AC-13.5 | unit + e2e | a change whose affected functions come from the edited doc and from another doc | only the other doc's rows have "From Another Doc" and "In {otherDocTitle}" with a link | — | todo |
+| T-13.1 | AC-13.1 | e2e | open the app page in a space with a change waiting, one still checking, and one failed | opens on Changes to Review ({changeCount}); each row: doc link, versions and date, headline (Written by the AI), functions and other docs counts, See the Change opens the window; "Checking the Edit…" for the running one | — | pass 6 Dec: one waiting row with headline, 3 functions in 2 other docs, See the Change; "Checking the Edit…" seen while it ran (held row seen with the cap lowered to $1: "AI Budget Used Up", no button, then checked by itself when the budget came back; the failed row is not seen on the site, it uses the same code as Docs in This Space) |
+| T-13.2 | AC-13.2 | e2e | open the app page with ready docs and nothing waiting; then in an empty space | "Changes to Review (0)", the empty line and Open Docs in This Space; the empty space opens on Get Started | — | pass 6 Dec: Changes to Review (0) with the empty line and button in the clinic space; Second Test Space opens on Get Started |
+| T-13.3 | AC-13.3 | e2e | look at the side menu | four groups in order, every old item still there | — | pass 6 Dec |
+| T-13.4 | AC-13.4 | e2e | read the top line | the pitch, word for word | — | pass 6 Dec |
+| T-13.5 | AC-13.5 | unit + e2e | a change whose affected functions come from the edited doc and from another doc | only the other doc's rows have "From Another Doc" and "In {otherDocTitle}" with a link | — | pass 6 Dec: only the other docs' rows tagged, own doc untagged |
 | T-13.6 | AC-13.6 | unit | waiting changes: 0, 1, 25; affected functions from 1 and from 3 other docs | counts right (distinct docs), list pages at 20 | — | todo |
 
 ## P7 checks

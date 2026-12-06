@@ -52,10 +52,12 @@ const bottomSpace = xcss({ paddingBlockEnd: 'space.300' });
 const DOCS = 'Docs in This Space';
 const QUESTIONS = 'Questions From the AI';
 const START = 'Get Started';
+const CHANGES = 'Changes to Review';
 const LEARNED = ['CRUD Matrix', 'Data Dictionary', 'Function List', 'Traceability', 'CRUD Check', 'Change Log'];
 const menuGroups = [
+  { title: 'Changes', items: [CHANGES, 'Change Log'] },
   { title: 'Docs', items: [DOCS, QUESTIONS] },
-  { title: 'What the App Has Learned', items: LEARNED },
+  { title: 'How It Knows', items: LEARNED.filter((x) => x !== 'Change Log') },
   { title: 'Try It', items: [START] },
 ];
 type Doc = { pageId: string; title: string; state: PageState; notReq: boolean };
@@ -200,7 +202,7 @@ const App = () => {
   if (!view) return <Spinner label="Loading Mise en Place" />;
 
   const { budget } = view;
-  const menu = menuPick ?? (focus || view.matrix.fns.length ? DOCS : START);
+  const menu = menuPick ?? (focus ? DOCS : view.matrix.fns.length ? CHANGES : START);
 
   const link = (path: string, text: string) => <Text><Link href={`${site}${path}`} openNewTab>{text}</Link></Text>;
   const pageLink = (f: FnRow, text = f.title) => link(`/wiki/pages/viewpage.action?pageId=${f.pageId}`, text);
@@ -586,6 +588,52 @@ const App = () => {
     </Stack>
   );
 
+  // Changes to Review: the docs waiting for a decision, newest edit first. A running check, a held or a failed one shows what Docs in This Space shows.
+  const changesView = (
+    <Stack space="space.200">
+      <Heading size="medium">{`${CHANGES} (${view.changes.length})`}</Heading>
+      {view.changes.length === 0 ? (
+        <Stack space="space.150">
+          <Muted>No change is waiting. When someone edits a ready doc, the app checks the edit and lists it here.</Muted>
+          <Inline><Button onClick={() => setMenu(DOCS)}>Open Docs in This Space</Button></Inline>
+        </Stack>
+      ) : (
+        <DynamicTable
+          head={table(['Doc', 'What Changed', 'Affected', 'Action'], [26, 34, 20, 20], { 'What Changed': 'Written by the AI' })}
+          rowsPerPage={20}
+          rows={view.changes.map((c) => ({
+            key: c.pageId,
+            cells: [
+              {
+                key: 'Doc',
+                content: (
+                  <Stack space="space.025">
+                    {link(`/wiki/pages/viewpage.action?pageId=${c.pageId}`, c.title)}
+                    <Muted>{`Version ${c.fromVersion} → ${c.toVersion}, ${day(c.editedAt)}`}</Muted>
+                  </Stack>
+                ),
+              },
+              { key: 'What Changed', content: c.headline ? <Text>{c.headline}</Text> : c.state === 'review' ? <Muted>—</Muted> : <StateTag state={c.state} /> },
+              {
+                key: 'Affected',
+                content: c.functionCount === undefined ? <Muted>—</Muted> : (
+                  <Stack space="space.025">
+                    <Text>{c.functionCount === 1 ? '1 function' : `${c.functionCount} functions`}</Text>
+                    <Muted>{`in ${c.otherDocCount} other ${c.otherDocCount === 1 ? 'doc' : 'docs'}`}</Muted>
+                  </Stack>
+                ),
+              },
+              {
+                key: 'Action',
+                content: c.state === 'review' && !c.headline ? <Inline space="space.100"><Spinner size="small" label="Checking the Edit" /><Text>Checking the Edit…</Text></Inline> : docAction({ pageId: c.pageId, title: c.title, state: c.state, notReq: false }),
+              },
+            ],
+          }))}
+        />
+      )}
+    </Stack>
+  );
+
   // One learned view: its name, what the app has learned so far, the search box, then the table.
   const learnedView = (name: string, body: React.ReactNode) => (
     <Stack space="space.200">
@@ -714,16 +762,15 @@ const App = () => {
   };
 
   const shownView =
-    menu === DOCS ? docsView : menu === QUESTIONS ? questionsView : menu === START ? getStarted : learnedView(menu, learnedBodies[menu]);
+    menu === CHANGES ? changesView : menu === DOCS ? docsView : menu === QUESTIONS ? questionsView : menu === START ? getStarted : learnedView(menu, learnedBodies[menu]);
 
   return (
     <Box xcss={page}>
       <Stack space="space.400">
         <Stack space="space.150">
           <Text>
-            Mise en Place learns which function creates, reads, updates or deletes which data in your requirement docs. When a
-            ready doc changes, it finds every function the change touches, including ones nobody linked, and drafts one comment
-            for each Jira ticket. Nobody is told until you post it.
+            When one requirement doc changes, Mise en Place finds the other functions that use the same data, even in docs
+            nobody linked, and tells their people on Jira. Nobody is told until you post it.
           </Text>
           <Stack space="space.075">
             <Text>{budgetLine(budget)}</Text>

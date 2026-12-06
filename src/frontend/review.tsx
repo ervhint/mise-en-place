@@ -184,6 +184,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
           <Inline spread="space-between" alignBlock="baseline" space="space.100">
             <Inline space="space.100" alignBlock="baseline" shouldWrap>
               <Text weight="semibold">{a.fn}</Text>
+              {docOf(a) !== view.pageId && <Lozenge appearance="new">From Another Doc</Lozenge>}
               {a.tickets.length > 0 && <Muted>{a.tickets.join(', ')}</Muted>}
               {a.letters.map((l) => <LetterTag key={l} letter={l} />)}
               <Text color="color.text.subtle">
@@ -192,6 +193,12 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
             </Inline>
             {action}
           </Inline>
+          {docOf(a) !== view.pageId && (
+            <Inline space="space.050">
+              <Muted>In</Muted>
+              <Link href={`${ctx?.siteUrl ?? ''}/wiki/pages/viewpage.action?pageId=${docOf(a)}`} openNewTab>{draft.docTitles?.[docOf(a)] ?? 'another doc'}</Link>
+            </Inline>
+          )}
           <Text>{a.line}</Text>
           <Text color="color.text.subtle">{`Check: ${a.check}`}</Text>
         </Stack>
