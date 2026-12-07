@@ -109,6 +109,15 @@ export async function assigneesOf(keys: string[]): Promise<Record<string, string
 }
 
 // One comment on one ticket, posted as the person who clicked.
+// Each ticket's title (summary). Asked as the app from the page-updated trigger, which has no signed-in person.
+export async function titlesOf(keys: string[], app?: boolean): Promise<Record<string, string>> {
+  if (!keys.length) return {};
+  const jql = `key in (${keys.join(',')})`; // ponytail: one search, up to 100 tickets added in one edit
+  const res = await (app ? api.asApp() : api.asUser()).requestJira(route`/rest/api/3/search/jql?jql=${jql}&fields=summary&maxResults=100`);
+  const { issues } = await read<{ issues: { key: string; fields: { summary: string } }[] }>(res, "Couldn't read the tickets");
+  return Object.fromEntries(issues.map((x) => [x.key, x.fields.summary]));
+}
+
 export async function addComment(key: string, body: object) {
   await read(await api.asUser().requestJira(route`/rest/api/3/issue/${key}/comment`, json({ body })), `Couldn't comment on ${key}`);
 }
