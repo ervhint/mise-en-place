@@ -184,7 +184,7 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
           <Inline spread="space-between" alignBlock="baseline" space="space.100">
             <Inline space="space.100" alignBlock="baseline" shouldWrap>
               <Text weight="semibold">{a.fn}</Text>
-              {docOf(a) !== view.pageId && <Lozenge appearance="new">From Another Doc</Lozenge>}
+              {docOf(a) !== view.pageId && <Lozenge appearance="inprogress">From Another Doc</Lozenge>}
               {a.tickets.length > 0 && <Muted>{a.tickets.join(', ')}</Muted>}
               {a.letters.map((l) => <LetterTag key={l} letter={l} />)}
               <Text color="color.text.subtle">

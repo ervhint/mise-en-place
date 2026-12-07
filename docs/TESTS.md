@@ -95,7 +95,7 @@
 | T-13.3 | AC-13.3 | e2e | look at the side menu | four groups in order, every old item still there | — | pass 6 Dec |
 | T-13.4 | AC-13.4 | e2e | read the top line | the pitch, word for word | — | pass 6 Dec |
 | T-13.5 | AC-13.5 | unit + e2e | a change whose affected functions come from the edited doc and from another doc | only the other doc's rows have "From Another Doc" and "In {otherDocTitle}" with a link | — | pass 6 Dec: only the other docs' rows tagged, own doc untagged |
-| T-13.6 | AC-13.6 | unit | waiting changes: 0, 1, 25; affected functions from 1 and from 3 other docs | counts right (distinct docs), list pages at 20 | — | todo |
+| T-13.6 | AC-13.6 | unit | waiting changes: 0, 1, 25; affected functions from 1 and from 3 other docs | counts right (distinct docs), list pages at 20 | — | pass: `test/changes.test.ts` (0, 1 and 25 waiting; functions from 3 other docs counted once each); the list uses `rowsPerPage={20}` |
 
 ## P7 checks
 

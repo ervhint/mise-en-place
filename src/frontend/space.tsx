@@ -591,15 +591,20 @@ const App = () => {
   // Changes to Review: the docs waiting for a decision, newest edit first. A running check, a held or a failed one shows what Docs in This Space shows.
   const changesView = (
     <Stack space="space.200">
-      <Heading size="medium">{`${CHANGES} (${view.changes.length})`}</Heading>
+      <Stack space="space.075">
+        <Heading size="medium">{`${CHANGES} (${view.changes.length})`}</Heading>
+        <Muted>Ready docs that were edited. Check each one, then tell the people on its Jira tickets.</Muted>
+      </Stack>
       {view.changes.length === 0 ? (
-        <Stack space="space.150">
-          <Muted>No change is waiting. When someone edits a ready doc, the app checks the edit and lists it here.</Muted>
-          <Inline><Button onClick={() => setMenu(DOCS)}>Open Docs in This Space</Button></Inline>
-        </Stack>
+        <Box xcss={sunken}>
+          <Stack space="space.150">
+            <Text>No change is waiting. When someone edits a ready doc, the app checks the edit and lists it here.</Text>
+            <Inline><Button onClick={() => setMenu(DOCS)}>Open Docs in This Space</Button></Inline>
+          </Stack>
+        </Box>
       ) : (
         <DynamicTable
-          head={table(['Doc', 'What Changed', 'Affected', 'Action'], [26, 34, 20, 20], { 'What Changed': 'Written by the AI' })}
+          head={table(['Doc', 'What Changed', 'It Touches', 'Action'], [26, 34, 20, 20], { 'What Changed': 'Written by the AI' })}
           rowsPerPage={20}
           rows={view.changes.map((c) => ({
             key: c.pageId,
@@ -615,7 +620,7 @@ const App = () => {
               },
               { key: 'What Changed', content: c.headline ? <Text>{c.headline}</Text> : c.state === 'review' ? <Muted>—</Muted> : <StateTag state={c.state} /> },
               {
-                key: 'Affected',
+                key: 'It Touches',
                 content: c.functionCount === undefined ? <Muted>—</Muted> : (
                   <Stack space="space.025">
                     <Text>{c.functionCount === 1 ? '1 function' : `${c.functionCount} functions`}</Text>
