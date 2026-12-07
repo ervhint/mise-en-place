@@ -187,6 +187,17 @@ describe('when the check fails or the budget is used up (T-5.4)', () => {
     expect(push).toHaveBeenCalledWith({ body: { pageId: 'p1', kind: 'change' } });
   });
 
+  it("a check that never ends: after 4 minutes the app page shows it as Couldn't Check the Edit too", async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    const changes = async () => ((await call('getSpaceView', {})) as { changes: { pageId: string; state: string }[] }).changes;
+    expect(await changes()).toMatchObject([{ pageId: 'p1', state: 'review' }]); // still checking
+    await store.putPage({ ...(await store.getPage('p1'))!, checkAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+    expect(await changes()).toMatchObject([{ pageId: 'p1', state: 'failed' }]);
+    expect((await store.getPage('p1'))?.state).toBe('failed');
+  });
+
   it('the budget is used up before the check: AI Budget Used Up, the edit is kept, and it is checked when the app page opens with budget left', async () => {
     await project();
     confluence(3);

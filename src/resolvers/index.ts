@@ -49,13 +49,16 @@ const resolver = new Resolver();
 
 // ---- The item under the page title and its window ----
 
+// A change check that never ended (the worker stopped): Couldn't Check the Edit, so Try Again can run it again.
+async function endStuckCheck(rec: store.PageRecord): Promise<store.PageRecord> {
+  if (rec.state !== 'review' || rec.draft || !rec.checkAt || Date.now() - Date.parse(rec.checkAt) <= TOO_LONG) return rec;
+  const failed = { ...rec, state: 'failed' as const };
+  await store.putPage(failed);
+  return failed;
+}
+
 resolver.define('getPageView', async ({ payload, context }): Promise<PageView> => {
-  let rec = await ensurePage(pageOf(payload, context));
-  // A change check that never ended (the worker stopped): Couldn't Check the Edit, so Try Again can run it again.
-  if (rec.state === 'review' && !rec.draft && rec.checkAt && Date.now() - Date.parse(rec.checkAt) > TOO_LONG) {
-    rec = { ...rec, state: 'failed' };
-    await store.putPage(rec);
-  }
+  let rec = await endStuckCheck(await ensurePage(pageOf(payload, context)));
   // The people to tell come from Jira each time the window opens (never stored, so they are never stale), and the reviewer is whoever opened it.
   if (rec.draft) {
     const d = rec.draft;
@@ -257,8 +260,7 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
   // Pages moved to "Not Requirement Specs" are left out of everything the app has learned.
   const notReq = await store.getNotReq();
   // One space is one project (US-25). Docs A to Z by title, each doc's functions in the doc's own order.
-  const pages = (await store.allPages())
-    .filter((p) => p.spaceId === spaceId && !notReq.includes(p.pageId))
+  const pages = (await Promise.all((await store.allPages()).filter((p) => p.spaceId === spaceId && !notReq.includes(p.pageId)).map(endStuckCheck)))
     .sort((a, b) => a.title.localeCompare(b.title));
   const learned = pages.filter(isLearned).flatMap((p) => p.fns!.map((f) => ({ ...f, id: `${p.pageId}/${f.fn}` })));
   const changeLog = await store.getChangeLog(spaceId);

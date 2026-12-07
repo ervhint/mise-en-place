@@ -144,6 +144,12 @@ const App = () => {
     invoke<SpaceView>('getSpaceView')
       .then((v) => setView(v as SpaceView))
       .catch(() => setFailed(true));
+  // While an edit is being checked, ask again every 3 seconds, so the row becomes the change (or Couldn't Check the Edit) by itself.
+  useEffect(() => {
+    if (!view?.changes.some((c) => c.state === 'review' && !c.headline)) return;
+    const t = setTimeout(refresh, 3000);
+    return () => clearTimeout(t);
+  }, [view]);
   const loadDocs = () =>
     invoke<Doc[]>('listDocs')
       .then((d) => setDocs(d as Doc[]))
