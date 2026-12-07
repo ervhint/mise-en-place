@@ -260,7 +260,11 @@ export async function learn(pageId: string): Promise<store.Job> {
     });
     const found = args(res) as { functions?: AiFn[]; questions?: string[]; answered?: unknown } | undefined;
     const fns = clean(found?.functions ?? [], tickets);
-    if (!fns.length) return { status: 'failed', error: 'none', at };
+    if (!fns.length) {
+      // the AI's own answer, so `forge logs` shows why nothing was kept (no tool call, or rows the clean-up dropped)
+      console.error('The AI found no functions', JSON.stringify(found));
+      return { status: 'failed', error: 'none', at };
+    }
     const questions: store.NewQuestion[] = notAskedBefore(found?.questions, earlier).map((text) => ({ text }));
     try {
       questions.push(...(await gapQuestions(page.spaceId, pageId, fns, earlier)));
