@@ -194,10 +194,10 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
             {action}
           </Inline>
           {docOf(a) !== view.pageId && (
-            <Inline space="space.050">
-              <Muted>In</Muted>
-              <Link href={`${ctx?.siteUrl ?? ''}/wiki/pages/viewpage.action?pageId=${docOf(a)}`} openNewTab>{draft.docTitles?.[docOf(a)] ?? 'another doc'}</Link>
-            </Inline>
+            // one Text, so "In" and the doc's name share one size and one line
+            <Text color="color.text.subtle">
+              In <Link href={`${ctx?.siteUrl ?? ''}/wiki/pages/viewpage.action?pageId=${docOf(a)}`} openNewTab>{draft.docTitles?.[docOf(a)] ?? 'another doc'}</Link>
+            </Text>
           )}
           <Text>{a.line}</Text>
           <Text color="color.text.subtle">{`Check: ${a.check}`}</Text>
