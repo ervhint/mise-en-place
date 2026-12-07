@@ -647,7 +647,7 @@ const App = () => {
         <Muted>
           {learnedCount === 0
             ? 'Nothing yet. This fills in as you mark docs as ready.'
-            : learnedDocs === 1 ? 'Learned from 1 doc.' : `Learned from ${learnedDocs} docs.`}
+            : learnedDocs === 1 ? 'Learned from 1 doc and checked by you.' : `Learned from ${learnedDocs} docs and checked by you.`}
         </Muted>
       </Stack>
       {learnedCount > 0 && (
