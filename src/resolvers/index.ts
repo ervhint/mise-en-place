@@ -318,12 +318,13 @@ resolver.define('setNotReq', async ({ payload }) => {
   return { ok: true };
 });
 
-// Questions From the AI: a question moves New → Waiting for the Client → Closed, or New → Closed; Move Back makes it New again.
+// Questions From the AI: a question moves New → Waiting for the Client (or To Write in the Doc) → Closed, or New → Closed; Move Back makes it New again.
 resolver.define('answerQuestion', async ({ payload }) => {
   const { id, action, answer } = payload as { id: string; action: string; answer?: string };
   const now = new Date().toISOString();
   if (action === 'Move Back') await store.deleteAnswer(id);
   else if (action === 'Ask the Client') await store.putAnswer(id, { status: 'Waiting', askedAt: now });
+  else if (action === 'Known, Not Written Yet') await store.putAnswer(id, { status: 'To Write', askedAt: now });
   else if (action === 'Answered') {
     if (!answer?.trim()) return { ok: false };
     await store.putAnswer(id, { ...(await store.getAnswer(id)), status: 'Answered', answer: answer.trim(), closedAt: now });

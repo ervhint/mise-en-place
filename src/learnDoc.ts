@@ -27,7 +27,7 @@ export const ANSWER_RULE = 'Check the open questions too: when the doc answers o
 export async function questionMemory(spaceId: string) {
   const answers = await store.getAnswers();
   const earlier = (await store.allQuestions()).filter((q) => q.spaceId === spaceId);
-  const isOpen = (q: Question) => !answers[q.id] || answers[q.id].status === 'Waiting';
+  const isOpen = (q: Question) => !answers[q.id] || answers[q.id].status === 'Waiting' || answers[q.id].status === 'To Write';
   const open = earlier.filter(isOpen).map((q) => ({ id: q.id, text: q.text, ...(q.table ? { table: q.table, missing: q.letter } : { doc: q.doc }) }));
   const closed = earlier.filter((q) => !isOpen(q)).map((q) => q.text);
   return { earlier, open, prompt: `Open questions: ${JSON.stringify(open)}\n\nAlready asked and closed: ${JSON.stringify(closed)}` };
@@ -59,7 +59,7 @@ export async function addQuestions(qs: store.NewQuestion[] = [], page: { spaceId
 export async function closeAnswered(found: Found[] = [], by: NonNullable<Answer['by']>) {
   for (const f of found) {
     const was = await store.getAnswer(f.id);
-    if (was && was.status !== 'Waiting') continue;
+    if (was && was.status !== 'Waiting' && was.status !== 'To Write') continue;
     await store.putAnswer(f.id, { ...was, status: 'Answered', answer: f.answer, closedAt: new Date().toISOString(), by });
   }
 }

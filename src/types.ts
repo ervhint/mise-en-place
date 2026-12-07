@@ -124,7 +124,8 @@ export type ChangeEntry = {
 export type Question = { id: string; spaceId: string; pageId: string; doc: string; text: string; table?: string; letter?: Letter; at: string };
 // What the BA did with a question. A question with no Answer is New; nothing is ever deleted.
 // `by` = the doc (or the decided change to it) whose words the AI found the answer in (U9); `answer` is then the AI's line.
-export type Answer = { status: 'Waiting' | 'Answered' | 'Comes in a Later Doc' | 'Not Needed'; askedAt?: string; closedAt?: string; answer?: string; by?: { pageId: string; title: string; version?: number } };
+// 'To Write': the BA knows the answer but the doc doesn't say it yet; it stays open until a doc does. `askedAt` is when it moved to Waiting or To Write.
+export type Answer = { status: 'Waiting' | 'To Write' | 'Answered' | 'Comes in a Later Doc' | 'Not Needed'; askedAt?: string; closedAt?: string; answer?: string; by?: { pageId: string; title: string; version?: number } };
 // What the AI says a doc answers: an open question's id and the answer, in its own words (U9).
 export type Found = { id: string; answer: string };
 export type AskedQuestion = Question & Omit<Partial<Answer>, 'status'> & { status: 'New' | Answer['status'] };

@@ -62,7 +62,7 @@ const menuGroups = [
 ];
 type Doc = { pageId: string; title: string; state: PageState; notReq: boolean };
 const COLS = 10; // tables shown at once in the CRUD Matrix
-const actions = ['Ask the Client', 'Comes in a Later Doc', 'Not Needed'].map((a) => ({ label: a, value: a }));
+const actions = ['Ask the Client', 'Known, Not Written Yet', 'Comes in a Later Doc', 'Not Needed'].map((a) => ({ label: a, value: a }));
 // Rule 27: dates show as placeholders in the prototype.
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—');
 const FieldTitle = ({ children }: { children: string }) => <Text size="small" weight="semibold" color="color.text.subtle">{children}</Text>;
@@ -716,7 +716,13 @@ const App = () => {
             <Text>{day(x.askedAt)}</Text>,
             <Button isDisabled={busy} onClick={() => setAnswering(x)}>Add the Answer</Button>,
           ])}
-          {qSection('Closed', qs.filter((x) => x.status !== 'New' && x.status !== 'Waiting'), ['Question', 'From the Doc', 'Outcome', 'Answer', 'Closed On', ''], [34, 16, 12, 14, 12, 12], (x) => [
+          {qSection('To Write in the Doc', qs.filter((x) => x.status === 'To Write'), ['Question', 'From the Doc', 'Marked On', ''], [45, 22, 13, 20], (x) => [
+            <Text>{x.text}</Text>,
+            docLink(x),
+            <Text>{day(x.askedAt)}</Text>,
+            <Button isDisabled={busy} onClick={() => call('answerQuestion', { id: x.id, action: 'Move Back' })}>Move Back</Button>,
+          ])}
+          {qSection('Closed', qs.filter((x) => x.status !== 'New' && x.status !== 'Waiting' && x.status !== 'To Write'), ['Question', 'From the Doc', 'Outcome', 'Answer', 'Closed On', ''], [34, 16, 12, 14, 12, 12], (x) => [
             <Text>{x.text}</Text>,
             docLink(x),
             <Text>{x.by ? 'Answered by a Doc' : x.status}</Text>,

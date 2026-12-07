@@ -131,7 +131,10 @@ describe('a new doc answers open questions (T-9.3, AC-9.3)', () => {
     await q('wait', 'How long is a receipt kept?');
     await q('done', 'Is tax shown?');
     await q('far', 'Who approves a refund?', 's2');
+    await q('known', 'Can a refund be partial?');
     await call('answerQuestion', { id: 'wait', action: 'Ask the Client' });
+    await call('answerQuestion', { id: 'known', action: 'Known, Not Written Yet' });
+    expect((await questionsOf()).find((x) => x.id === 'known')).toMatchObject({ status: 'To Write', askedAt: expect.any(String) });
     await call('answerQuestion', { id: 'done', action: 'Not Needed' });
     vi.mocked(chat)
       .mockResolvedValueOnce(
@@ -140,6 +143,7 @@ describe('a new doc answers open questions (T-9.3, AC-9.3)', () => {
           answered: [
             { id: 'new', answer: 'A manager approves refunds.' },
             { id: 'wait', answer: 'Receipts are kept for a year.' },
+            { id: 'known', answer: 'A refund can be partial.' },
             { id: 'done', answer: 'Closed already: left as it is' },
             { id: 'far', answer: 'Another space: left as it is' },
             { id: 'ghost', answer: 'No such question' },
@@ -151,12 +155,14 @@ describe('a new doc answers open questions (T-9.3, AC-9.3)', () => {
     const sent = vi.mocked(chat).mock.calls[0][0].messages[1].content as string;
     expect(sent).toContain('"id":"new"');
     expect(sent).toContain('"id":"wait"');
+    expect(sent).toContain('"id":"known"'); // known but not written yet is still open
     expect(sent).not.toContain('"id":"done"'); // only open questions are checked
     expect(sent.split('How long is a receipt kept?')).toHaveLength(2); // each question is sent once
     expect(sent).toContain('Already asked and closed: ["Is tax shown?"]');
     expect(chat).toHaveBeenCalledTimes(1); // no extra AI call (no gap is left, so no gap call either)
     const all = await questionsOf();
-    expect(all).toHaveLength(3);
+    expect(all).toHaveLength(4);
+    expect(all.find((x) => x.id === 'known')).toMatchObject({ status: 'Answered', answer: 'A refund can be partial.', by: { pageId: 'p2' } });
     expect(all.find((x) => x.id === 'new')).toMatchObject({ status: 'Answered', answer: 'A manager approves refunds.', by: { pageId: 'p2', title: 'Page p2' } });
     expect(all.find((x) => x.id === 'wait')).toMatchObject({ status: 'Answered', answer: 'Receipts are kept for a year.', askedAt: expect.any(String), by: { pageId: 'p2' } });
     expect(all.find((x) => x.id === 'done')).toMatchObject({ status: 'Not Needed' });

@@ -93,9 +93,11 @@ describe('postDraft and the questions waiting for the client (T-9.2, AC-9.2)', (
     await q('b', 'p2', 'Still New, not told');
     await q('c', 'p2', 'Closed, not told');
     await q('d', 'p9', 'Another doc, not told');
+    await q('e', 'p2', 'Known, not written yet, not told');
     await store.putAnswer('a', { status: 'Waiting', askedAt: '2026-12-02T00:00:00.000Z' });
     await store.putAnswer('c', { status: 'Not Needed', closedAt: '2026-12-02T00:00:00.000Z' });
     await store.putAnswer('d', { status: 'Waiting', askedAt: '2026-12-02T00:00:00.000Z' });
+    await store.putAnswer('e', { status: 'To Write', askedAt: '2026-12-02T00:00:00.000Z' });
     await post();
     const sent = JSON.stringify(comments()[0].body);
     expect(sent).toContain('Can a payment be split?');
