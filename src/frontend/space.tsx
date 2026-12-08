@@ -575,7 +575,11 @@ const App = () => {
         {
           title: 'How It Knows',
           line: <Text size="small" color="color.text.subtle">The CRUD Matrix, Data Dictionary, Function List, Traceability and CRUD Check, all learned from your docs.</Text>,
-          action: <Button onClick={() => pick(LEARNED[0])}>Open CRUD Matrix</Button>,
+          action: (
+            <Inline space="space.100" shouldWrap>
+              {LEARNED.filter((x) => x !== 'Change Log').map((x) => <Button key={x} onClick={() => pick(x)}>{`Open ${x}`}</Button>)}
+            </Inline>
+          ),
         },
         {
           title: 'Ask Rovo',
