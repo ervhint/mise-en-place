@@ -495,10 +495,14 @@ const App = () => {
               <Select inputId="jira-space" options={noNewSpace ? (projects ?? []) : [newJira, ...(projects ?? [])]} value={jira} isLoading={!projects && !projectsFailed} onChange={(o: Pick) => setJira(o)} />
             </Stack>
           </Box>
-          <Button appearance="primary" isDisabled={!jira || loading} onClick={loadSample}>Load Sample Data</Button>
+          <Button appearance="primary" isDisabled={!jira || loading || projectsFailed} onClick={loadSample}>Load Sample Data</Button>
           {loading && <Spinner label="Loading the sample data" />}
         </Inline>
-        {projectsFailed && <Text size="small" color="color.text.danger">Couldn't list the Jira spaces. Reload the page to try again.</Text>}
+        {projectsFailed && (
+          <SectionMessage appearance="warning">
+            <Text>Mise en Place isn't installed on Jira yet. Open the install link again and click <Strong>Install</Strong>: it adds Jira. Then reload this page.</Text>
+          </SectionMessage>
+        )}
         {noNewSpace && <Text size="small" color="color.text.danger">Couldn't create the Jira space. Pick one instead.</Text>}
         {noNewSpace && projects?.length === 0 && <Text size="small" color="color.text.subtle">No Jira space found where you can create tickets.</Text>}
         {/* ponytail: every space has a home page, so more than one page that isn't the sample's means the person's own pages */}

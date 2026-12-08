@@ -317,7 +317,16 @@ async function usageOf(spaceId: string): Promise<SpaceView['usage']> {
 }
 
 // Get Started step 1: the Jira projects the person can create tickets in.
-resolver.define('listJiraProjects', () => listProjects());
+// If it fails, the usual cause is that the app isn't installed on Jira yet (the install link's Jira half can fail, 8 Dec):
+// the screen says so; the real error goes to the logs.
+resolver.define('listJiraProjects', async () => {
+  try {
+    return await listProjects();
+  } catch (e) {
+    console.error("Couldn't list the Jira spaces", e);
+    throw e;
+  }
+});
 
 // Get Started step 1: makes what is missing (pages here, tickets in the picked project). Nothing is learned.
 resolver.define('loadSampleData', async ({ payload, context }) => {
