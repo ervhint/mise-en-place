@@ -155,4 +155,13 @@ describe('a new Jira space for the sample', () => {
     expect(issues).toHaveLength(0);
     expect(confPages).toHaveLength(0);
   });
+
+  it('remembers that step 5 was clicked, for this space only', async () => {
+    const view = (key: string, space: string) => handler({ call: { functionKey: key, payload: {} }, context: { extension: { space: { id: space } }, accountId: 'acc1' } } as never, {} as never);
+    await call({ project: 'new' });
+    expect((await view('getSpaceView', 's9')) as { sawComment: boolean }).toMatchObject({ sawComment: false });
+    await view('sawComment', 's9');
+    expect((await view('getSpaceView', 's9')) as { sawComment: boolean }).toMatchObject({ sawComment: true });
+    expect(await store.getSample('s9')).toMatchObject({ project: 'MEPS', done: true, sawComment: true });
+  });
 });

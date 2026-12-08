@@ -157,6 +157,7 @@ export type Usage = { at: string; spaceId: string; pageId: string; title: string
 export type SpaceView = {
   changes: WaitingChange[];
   sampleLoaded: boolean;
+  sawComment: boolean; // Get Started step 5: the app can't see Jira, so its button's click is saved
   functions: FnRow[];
   matrix: Matrix;
   changeLog: ChangeEntry[];

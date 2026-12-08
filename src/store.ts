@@ -48,7 +48,7 @@ export const getSpend = async (month = thisMonth()) => (await kvs.get<number>(`s
 export const addSpend = async (usd: number) => kvs.set(`spend:${thisMonth()}`, (await getSpend()) + usd);
 
 // What Load Sample Data made in a space: the Jira project picked, the tickets and pages made (by page title), and whether it is all there.
-export type SampleRecord = { project: string; items: Known; done: boolean; made?: boolean }; // made: the app created this Jira space
+export type SampleRecord = { project: string; items: Known; done: boolean; made?: boolean; sawComment?: boolean }; // made: the app created this Jira space; sawComment: Get Started step 5 was clicked
 export const getSample = (spaceId: string) => kvs.get<SampleRecord>(`sample:${spaceId}`);
 export const putSample = (spaceId: string, rec: SampleRecord) => kvs.set(`sample:${spaceId}`, rec);
 

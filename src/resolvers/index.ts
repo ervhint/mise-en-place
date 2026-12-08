@@ -287,9 +287,11 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
   const questions = (await store.allQuestions())
     .filter((q) => q.spaceId === spaceId && !notReq.includes(q.pageId))
     .sort((a, b) => a.at.localeCompare(b.at));
+  const sample = await store.getSample(spaceId);
   return {
     changes: waitingChanges(pages),
-    sampleLoaded: !!(await store.getSample(spaceId))?.done,
+    sampleLoaded: !!sample?.done,
+    sawComment: !!sample?.sawComment,
     functions,
     matrix,
     changeLog,
@@ -340,6 +342,13 @@ resolver.define('loadSampleData', async ({ payload, context }) => {
   const result = await loadSample({ spaceId, projectKey: key, accountId }, SAMPLE, items);
   await store.putSample(spaceId, { project: key, items, done: result.left === 0, made });
   return result;
+});
+
+// Get Started step 5: its Open in Jira button was clicked (the app can't see the Jira tab), kept with the sample.
+resolver.define('sawComment', async ({ context }) => {
+  const spaceId = spaceOf(context);
+  const sample = await store.getSample(spaceId);
+  if (sample) await store.putSample(spaceId, { ...sample, sawComment: true });
 });
 
 // Docs in This Space: move a page to "Not Requirement Specs", or back.

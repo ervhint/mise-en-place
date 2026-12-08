@@ -47,6 +47,7 @@ const tabBody = xcss({ paddingTop: 'space.200' });
 const narrowSearch = xcss({ width: '320px' });
 const narrowStatus = xcss({ width: '240px' });
 const jiraPick = xcss({ width: '360px' }); // fits "New Jira Space: Mise en Place Sample"
+const moreTop = xcss({ paddingBlockStart: 'space.300' }); // What Else to Try starts a new part of the page
 const stepNow = xcss({ padding: 'space.200', borderColor: 'color.border.selected', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'radius.medium', backgroundColor: 'color.background.selected' });
 const menuCol = xcss({ width: '200px', minWidth: '200px' });
 const viewCol = xcss({ flexGrow: 1, minWidth: '0' });
@@ -147,7 +148,7 @@ const App = () => {
   const [answering, setAnswering] = useState<AskedQuestion | null>(null);
   const [seeing, setSeeing] = useState<AskedQuestion | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [sawComment, setSawComment] = useState(false); // step 5: the app can't see the Jira tab, so the click ticks it (until a reload)
+  const [sawComment, setSawComment] = useState(false); // step 5: ticks at once on the click; the saved one comes with the next load
 
   const refresh = () =>
     invoke<SpaceView>('getSpaceView')
@@ -476,7 +477,7 @@ const App = () => {
       ),
       done: view.changeLog.some((c) => c.outcome === 'Posted'),
     },
-    { title: 'See the Comment in Jira', line: 'Open a ticket to see what the team gets.', done: sawComment },
+    { title: 'See the Comment in Jira', line: 'Open a ticket to see what the team gets.', done: sawComment || view.sawComment },
   ];
   const now = steps.findIndex((st) => !st.done);
   // From the newest post: a ticket of another doc (one nobody linked to the edit), else the edited doc's own.
@@ -519,29 +520,79 @@ const App = () => {
     ) : i === 2 && editDoc ? (
       <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(editUrl)}>{`Open ${SAMPLE_EDIT.doc}`}</Button>
     ) : i === 4 && postedTicket ? (
-      <Button appearance="primary" iconAfter="shortcut" onClick={() => { setSawComment(true); router.open(`${site}/browse/${postedTicket}`); }}>{`Open ${postedTicket} in Jira`}</Button>
+      <Button appearance="primary" iconAfter="shortcut" onClick={() => { setSawComment(true); invoke('sawComment'); router.open(`${site}/browse/${postedTicket}`); }}>{`Open ${postedTicket} in Jira`}</Button>
     ) : null;
+  // One card of Get Started: a step, or a What Else to Try item (same look, never ticked).
+  const stepCard = (c: { key: string; mark: React.ReactNode; title: string; line: React.ReactNode; action: React.ReactNode; current: boolean }) => (
+    <Box key={c.key} xcss={c.current ? stepNow : card}>
+      {/* The button sits under the words, lined up with them, never under the number. */}
+      <Inline space="space.200" alignBlock="start">
+        {c.mark}
+        <Stack space="space.150" alignInline="start">
+          <Stack space="space.050">
+            <Text weight="semibold">{c.title}</Text>
+            {c.line}
+          </Stack>
+          {c.action}
+        </Stack>
+      </Inline>
+    </Box>
+  );
   const getStarted = (
     <Stack space="space.200">
       <Stack space="space.075">
         <Heading size="medium">{START}</Heading>
         <Muted>Try Mise en Place on sample docs, one step at a time.</Muted>
       </Stack>
-      {steps.map((st, i) => (
-        <Box key={st.title} xcss={i === now ? stepNow : card}>
-          <Inline space="space.200" alignBlock="start" spread="space-between" shouldWrap>
-            <Inline space="space.200" alignBlock="start">
-              {st.done ? <Icon glyph="check-circle" label="Done" color="color.icon.success" /> : <Badge appearance={i === now ? 'primary' : 'default'}>{i + 1}</Badge>}
-              <Stack space="space.050">
-                <Text weight="semibold">{st.title}</Text>
-                {typeof st.line === 'string' ? <Text size="small" color="color.text.subtle">{st.line}</Text> : st.line}
-                {st.done && st.doneLine && <Text size="small" color="color.text.success">{st.doneLine}</Text>}
-              </Stack>
-            </Inline>
-            {i === now && stepAction(i)}
-          </Inline>
-        </Box>
-      ))}
+      {steps.map((st, i) =>
+        stepCard({
+          key: st.title,
+          mark: st.done ? <Icon glyph="check-circle" label="Done" color="color.icon.success" /> : <Badge appearance={i === now ? 'primary' : 'default'}>{i + 1}</Badge>,
+          title: st.title,
+          line: (
+            <>
+              {typeof st.line === 'string' ? <Text size="small" color="color.text.subtle">{st.line}</Text> : st.line}
+              {st.done && st.doneLine && <Text size="small" color="color.text.success">{st.doneLine}</Text>}
+            </>
+          ),
+          action: i === now && stepAction(i),
+          current: i === now,
+        }),
+      )}
+      {/* Not part of the walkthrough: the rest of the app, as cards like the steps, numbered, never ticked. */}
+      <Box xcss={moreTop}>
+        <Stack space="space.075">
+          <Heading size="medium">What Else to Try</Heading>
+          <Muted>The rest of Mise en Place, once you have seen a change.</Muted>
+        </Stack>
+      </Box>
+      {[
+        {
+          title: 'Questions From the AI',
+          line: <Text size="small" color="color.text.subtle">What the AI found missing or unclear in the docs. Answer one, or mark it <Strong>Known, Not Written Yet</Strong>.</Text>,
+          action: <Button onClick={() => pick(QUESTIONS)}>Open Questions From the AI</Button>,
+        },
+        {
+          title: 'How It Knows',
+          line: <Text size="small" color="color.text.subtle">The CRUD Matrix, Data Dictionary, Function List, Traceability and CRUD Check, all learned from your docs.</Text>,
+          action: <Button onClick={() => pick(LEARNED[0])}>Open CRUD Matrix</Button>,
+        },
+        {
+          title: 'Ask Rovo',
+          line: <Text size="small" color="color.text.subtle">Click <Strong>Ask Rovo</Strong> at the top, pick the <Strong>Mise en Place</Strong> agent, and ask "Which functions use the {SAMPLE_EDIT.data}?"</Text>,
+          action: null,
+        },
+        {
+          title: 'Change Log',
+          line: <Text size="small" color="color.text.subtle">Every change you posted or closed, and who was told.</Text>,
+          action: <Button onClick={() => pick('Change Log')}>Open Change Log</Button>,
+        },
+        {
+          title: 'AI Usage',
+          line: <Text size="small" color="color.text.subtle">Every time the AI read a doc or checked an edit, and what it cost.</Text>,
+          action: <Button onClick={() => pick(USAGE)}>Open AI Usage</Button>,
+        },
+      ].map((x, i) => stepCard({ key: x.title, mark: <Badge>{i + 1}</Badge>, title: x.title, line: x.line, action: x.action, current: false }))}
       {dev && (
         <Box xcss={sunken}>
           <Stack space="space.100">
