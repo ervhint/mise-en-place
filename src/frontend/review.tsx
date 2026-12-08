@@ -394,10 +394,14 @@ export function Review({ view, onClose }: { view: PageView; onClose: () => void 
       </>
 
         <Stack space="space.150">
-          {n > 0 && (
+          {n > 0 && toldTickets.length > 0 && (
             <Text>
               {`Posting adds a comment to ${names(toldTickets)}${tagged.length ? `, and tags ${names(tagged)}` : ''}.`}
             </Text>
+          )}
+          {/* no ticket to post to (8 Dec, Laras OK'd the words): say so, instead of "Posting adds a comment to ." */}
+          {n > 0 && toldTickets.length === 0 && (
+            <Text>None of these functions has a Jira ticket yet, so there is nobody to tell. Link a ticket in the doc, or choose Tell Nobody.</Text>
           )}
           <Buttons>
             <Button appearance="subtle" onClick={() => finish('closed')}>Tell Nobody</Button>
