@@ -587,7 +587,13 @@ const App = () => {
         },
         {
           title: 'Ask Rovo',
-          line: <Text size="small" color="color.text.subtle">Click <Strong>Ask Rovo</Strong> at the top, pick the <Strong>Mise en Place</Strong> agent, and ask "Which functions use the {SAMPLE_EDIT.data}?"</Text>,
+          line: (
+            <>
+              <Text size="small" color="color.text.subtle">Click <Strong>Ask Rovo</Strong> at the top, pick the <Strong>Mise en Place</Strong> agent, and ask "Which functions use the {SAMPLE_EDIT.data}?"</Text>
+              {/* Rovo comes with Jira and Confluence Cloud's paid plans, not Free (atlassian.com/software/rovo, checked 8 Dec) */}
+              <Text size="small" color="color.text.subtle">No Ask Rovo button? Rovo, Atlassian's AI, comes with the Standard, Premium and Enterprise plans of Confluence and Jira. Move your site to one of them to turn it on. Everything else in Mise en Place works without it.</Text>
+            </>
+          ),
           action: null,
         },
         {
@@ -965,7 +971,7 @@ const App = () => {
           <Stack space="space.075">
             <Inline space="space.100" alignBlock="baseline" shouldWrap>
               <Text>{budgetLine(budget)}</Text>
-              <LinkButton onClick={() => pick(USAGE)}>See What the AI Did</LinkButton>
+              {menu !== USAGE && <LinkButton onClick={() => pick(USAGE)}>See What the AI Did</LinkButton>}
             </Inline>
             <Box xcss={narrow}>
               <ProgressBar value={Math.min(1, budget.used / budget.cap)} ariaLabel="AI budget used" />

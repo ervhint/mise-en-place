@@ -47,6 +47,7 @@ export function AiTag({ children }: { children: string }) {
 const linkLook = xcss({
   paddingBlock: 'space.075',
   paddingInline: 'space.0',
+  textAlign: 'start', // a button centres its words; a link starts at the left, like the text around it
   backgroundColor: 'color.background.neutral.subtle',
   ':hover': { textDecoration: 'underline' },
 });
