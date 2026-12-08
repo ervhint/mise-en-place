@@ -104,6 +104,16 @@ describe('one row per field', () => {
   });
 });
 
+describe('the AI writes its lists as text (8 Dec bug)', () => {
+  it('functions, rows and letters written as text are read the same; a row that is not an object is dropped', async () => {
+    confluence();
+    aiFinds(JSON.stringify([{ name: 'Place order', purpose: 'Orders.', tickets: '[]', rows: JSON.stringify([{ table: 'Order', field: 'Total', letters: '["C","R"]' }, null, 'junk']) }]) as never);
+    await call('readPage', { pageId: 'p1' });
+    await worker({ body: { pageId: 'p1' } });
+    expect(await call('getJob', { pageId: 'p1' })).toMatchObject({ status: 'done', fns: [{ fn: 'Place order', rows: [{ entity: 'Order', field: 'Total', letters: ['C', 'R'] }] }] });
+  });
+});
+
 describe('when the AI finds nothing or fails (T-3.5)', () => {
   it('finds nothing: the job says none, and the doc stays in Writing', async () => {
     confluence();

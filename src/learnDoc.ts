@@ -35,15 +35,15 @@ export async function questionMemory(spaceId: string) {
 
 // The AI's answers, kept to the open questions it was given, once each.
 export const keepAnswered = (found: unknown, open: { id: string }[]): Found[] =>
-  (Array.isArray(found) ? (found as Partial<Found>[]) : [])
+  list<Partial<Found>>(found)
     .map((a) => ({ id: String(a.id ?? ''), answer: String(a.answer ?? '').trim() }))
     .filter((a, i, all) => a.answer && open.some((q) => q.id === a.id) && all.findIndex((x) => x.id === a.id) === i);
 
 // The AI's new questions, without one already asked in this space (in any letters) or one it wrote twice.
 export const notAskedBefore = (texts: unknown, earlier: Question[]) => {
   const asked = earlier.map((q) => q.text.toLowerCase());
-  return (Array.isArray(texts) ? texts : [])
-    .map((t) => String(t).trim())
+  return list(texts)
+    .map(text)
     .filter((t, i, all) => t && !asked.includes(t.toLowerCase()) && all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i);
 };
 
@@ -151,10 +151,28 @@ const GAP_SYSTEM = `You are the business analyst of this project. The CRUD Check
 Docs not read yet may fill many of them, so ask only about a gap that looks like a real omission in the project so far. Asking nothing is fine. Never repeat a question in "Already asked".
 Answer with the save_gap_questions tool.`;
 
-export const args = (res: { choices: { message: { tool_calls?: { function: { arguments: unknown } }[] } }[] }) => {
-  const a = res.choices[0]?.message.tool_calls?.[0]?.function.arguments as unknown;
-  return typeof a === 'string' ? JSON.parse(a) : a;
+// The AI sometimes writes a list (or an object) inside its answer as text, at any depth: read it back as what it is.
+const unwrap = (v: unknown): unknown => {
+  if (typeof v === 'string' && /^\s*[[{]/.test(v)) {
+    try {
+      return unwrap(JSON.parse(v));
+    } catch {
+      return v; // only looked like one: kept as text
+    }
+  }
+  if (Array.isArray(v)) return v.map(unwrap);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unwrap(x)]));
+  return v;
 };
+
+// Every AI answer comes through here (readings, gap questions, both change calls).
+export const args = (res: { choices: { message: { tool_calls?: { function: { arguments: unknown } }[] } }[] }) =>
+  unwrap(res.choices[0]?.message.tool_calls?.[0]?.function.arguments) as Record<string, unknown> | undefined;
+
+// A list from the AI: its items that are something, or empty when it isn't a list at all (never a crash).
+export const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined) : []);
+// Text from the AI, trimmed; anything else counts as empty.
+export const text = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
 
 export type AiFn = { name?: string; purpose?: string; tickets?: string[]; rows?: { table?: string; field?: string; letters?: string[]; otherName?: string }[] };
 
@@ -174,18 +192,18 @@ export async function projectMemory(spaceId: string, pageId: string) {
 }
 
 // The AI's answer, kept to what can be true: known letters, the page's own tickets, rows with a table, functions with a name.
-export function clean(fns: AiFn[], pageTickets: string[]): Learned[] {
-  return fns
+export function clean(fns: unknown, pageTickets: string[]): Learned[] {
+  return list<AiFn>(fns)
     .map((f) => ({
-      fn: (f.name ?? '').trim(),
-      ...(f.purpose?.trim() ? { purpose: f.purpose.trim() } : {}),
-      tickets: [...new Set((f.tickets ?? []).filter((t) => pageTickets.includes(t)))],
-      rows: (f.rows ?? [])
+      fn: text(f.name),
+      ...(text(f.purpose) ? { purpose: text(f.purpose) } : {}),
+      tickets: [...new Set(list<string>(f.tickets).filter((t) => pageTickets.includes(t)))],
+      rows: list<NonNullable<AiFn['rows']>[number]>(f.rows)
         .map((r) => ({
-          entity: (r.table ?? '').trim(),
-          field: (r.field ?? '').trim(),
-          letters: LETTERS.filter((l) => r.letters?.includes(l)),
-          ...(r.otherName?.trim() ? { alias: r.otherName.trim() } : {}),
+          entity: text(r.table),
+          field: text(r.field),
+          letters: LETTERS.filter((l) => [r.letters].flat().includes(l)),
+          ...(text(r.otherName) ? { alias: text(r.otherName) } : {}),
         }))
         .filter((r) => r.entity && r.letters.length)
         // one row per field: the AI sometimes names a field again for another letter
@@ -223,10 +241,9 @@ Already asked: ${JSON.stringify(earlier.map((q) => q.text))}` },
     tool_choice: { type: 'function', function: { name: 'save_gap_questions' } },
     max_completion_tokens: 4000,
   });
-  const found = (args(res) as { questions?: { table?: string; letter?: string; text?: string }[] } | undefined)?.questions ?? [];
-  return found
-    .filter((q) => q.text?.trim() && todo.some((g) => g.table === q.table && g.letter === q.letter))
-    .map((q) => ({ text: q.text!.trim(), table: q.table, letter: q.letter as Letter }));
+  return list<{ table?: string; letter?: string; text?: string }>(args(res)?.questions)
+    .filter((q) => text(q.text) && todo.some((g) => g.table === q.table && g.letter === q.letter))
+    .map((q) => ({ text: text(q.text), table: q.table, letter: q.letter as Letter }));
 }
 
 // About what reading this doc costs, before reading it: what is sent is known, the answer's length is a guess.
@@ -258,8 +275,8 @@ export async function learn(pageId: string): Promise<store.Job> {
       tool_choice: { type: 'function', function: { name: 'save_functions' } },
       max_completion_tokens: 16000,
     });
-    const found = args(res) as { functions?: AiFn[]; questions?: string[]; answered?: unknown } | undefined;
-    const fns = clean(found?.functions ?? [], tickets);
+    const found = args(res);
+    const fns = clean(found?.functions, tickets);
     if (!fns.length) {
       // the AI's own answer, so `forge logs` shows why nothing was kept (no tool call, or rows the clean-up dropped)
       console.error('The AI found no functions', JSON.stringify(found));

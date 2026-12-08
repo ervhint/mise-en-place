@@ -4,7 +4,7 @@
 import { Queue } from '@forge/events';
 import { askAI, budgetLeft, BudgetUsedUp } from './ai';
 import { getPageBody, ticketsIn } from './confluence';
-import { answered, ANSWER_RULE, args, clean, notAskedBefore, keepAnswered, LETTERS, projectMemory, questionMemory, saveFunctions } from './learnDoc';
+import { answered, ANSWER_RULE, args, clean, list, notAskedBefore, keepAnswered, LETTERS, projectMemory, questionMemory, saveFunctions, text } from './learnDoc';
 import type { AiFn } from './learnDoc';
 import * as store from './store';
 import type { Affected, Detail, Draft, Learned, Place, Row } from './types';
@@ -144,7 +144,6 @@ export function lookup(learned: (Learned & { id: string })[], changes: { table: 
   });
 }
 
-const text = (s: unknown) => (typeof s === 'string' ? s.trim() : '');
 
 // U10: storage format to plain text; table cells split by " | ".
 const plain = (html: string) =>
@@ -201,11 +200,11 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Dra
     tool_choice: { type: 'function', function: { name: 'save_change' } },
     max_completion_tokens: 16000,
   });
-  const found = (args(res) ?? {}) as { headline?: string; changes?: Partial<Record<keyof Detail, string>>[]; functions?: AiFn[]; answered?: unknown; questions?: unknown };
-  const details: Detail[] = (found.changes ?? [])
+  const found = args(res) ?? {};
+  const details: Detail[] = list<Partial<Record<keyof Detail, string>>>(found.changes)
     .map((c) => ({ table: text(c.table), field: text(c.field), item: text(c.item), before: text(c.before), after: text(c.after), kind: c.kind as Detail['kind'] }))
     .filter((c) => c.table && KINDS.includes(c.kind));
-  const cleaned = clean(found.functions ?? [], ticketsIn(after.body));
+  const cleaned = clean(found.functions, ticketsIn(after.body));
   const fns = cleaned.length ? cleaned : (rec.fns ?? []);
   const draft: Draft = { page: edit, headline: text(found.headline), change: { details }, fns, affected: [], maybe: [], people: [], reviewer: rec.readyBy ?? '', answered: keepAnswered(found.answered, open), questions: notAskedBefore(found.questions, earlier) };
   if (!details.length) return draft; // nothing changed in meaning: nobody is affected
@@ -251,18 +250,18 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Dra
     max_completion_tokens: 8000,
   });
   type Said = { id?: string; line?: string; check?: string; howItRelates?: string };
-  const said = (args(res2) ?? {}) as { affected?: Said[]; maybe?: Said[]; places?: Partial<Record<keyof Place, string>>[] };
+  const said = args(res2) ?? {};
   draft.affected = sure.map((s) => {
-    const a = said.affected?.find((x) => x.id === s.id);
+    const a = list<Said>(said.affected).find((x) => x.id === s.id);
     return { ...s, line: text(a?.line), check: text(a?.check) };
   });
-  draft.maybe = (said.maybe ?? []).flatMap((m) => {
+  draft.maybe = list<Said>(said.maybe).flatMap((m) => {
     const f = others.find((o) => o.id === m.id);
     return f ? [{ id: f.id, fn: f.fn, tickets: f.tickets, letters: [], data: '', uses: text(m.howItRelates), line: text(m.line), check: text(m.check) }] : [];
   });
   if (read) {
     if (read < docIds.length) Object.assign(draft, { placesRead: read, placesOf: docIds.length });
-    draft.places = (said.places ?? []).flatMap((p) => {
+    draft.places = list<Partial<Record<keyof Place, string>>>(said.places).flatMap((p) => {
       const doc = docs.find((d) => d.pageId === text(p.pageId));
       const says = text(p.says);
       return doc && says ? [{ pageId: doc.pageId, title: doc.title, where: text(p.where), says, fix: text(p.fix) }] : [];

@@ -65,6 +65,19 @@ describe('questions at Learn (AC-4.1, AC-4.2)', () => {
     expect(gapCall).toContain('[{"table":"Order","letter":"D"}]'); // the one gap the doc leaves, nothing else
   });
 
+  it('the AI writes the questions as text, or not as a list at all: read the same, or none; the reading is kept (8 Dec bug)', async () => {
+    vi.mocked(chat)
+      .mockResolvedValueOnce(reply('save_functions', { functions: [{ name: 'Place order', tickets: [], rows: [{ table: 'Order', field: 'Total', letters: ['C', 'R', 'U'] }] }], questions: JSON.stringify(['Who approves?']), answered: 'none' }))
+      .mockResolvedValueOnce(reply('save_gap_questions', { questions: JSON.stringify([{ table: 'Order', letter: 'D', text: 'Can an order be deleted?' }]) }));
+    await learnDoc('p1');
+    expect((await questionsOf()).map((q) => q.text).sort()).toEqual(['Can an order be deleted?', 'Who approves?']);
+    vi.mocked(chat)
+      .mockResolvedValueOnce(reply('save_functions', { functions: [{ name: 'Send invoice', tickets: [], rows: [{ table: 'Invoice', field: 'Amount', letters: ['C'] }] }] }))
+      .mockResolvedValueOnce(reply('save_gap_questions', { questions: { nope: true } })); // Invoice has new gaps, so the gap call runs
+    await learnDoc('p2');
+    expect((await store.getPage('p2'))?.state).toBe('ready');
+  });
+
   it('never asks the same gap again, and asks the AI nothing when no new gap is left', async () => {
     vi.mocked(chat).mockResolvedValueOnce(reading([])).mockResolvedValueOnce(reply('save_gap_questions', { questions: [{ table: 'Order', letter: 'D', text: 'Can an order be deleted?' }] }));
     await learnDoc('p1');

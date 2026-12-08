@@ -159,6 +159,46 @@ describe('the check (T-5.1, T-5.2, T-5.3, T-5.6, T-5.8)', () => {
     expect(chat).toHaveBeenCalledTimes(1);
   });
 
+  it('the AI writes its lists as text, at any depth: the check reads them the same (8 Dec bug)', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    const rows = JSON.stringify([{ table: 'Order', field: 'Total', letters: ['C'] }]);
+    vi.mocked(chat)
+      .mockResolvedValueOnce(
+        tool('save_change', {
+          headline: 'Totals now include tax.',
+          changes: JSON.stringify([{ table: 'Order', field: 'Total', item: 'Rule', before: 'a', after: 'b', kind: 'Changed' }]),
+          functions: JSON.stringify([{ name: 'Place order', tickets: [], rows }]),
+        }),
+      )
+      .mockResolvedValueOnce(
+        tool('save_impact', {
+          affected: JSON.stringify([{ id: 'p1/Place order', line: 'Its total changes.', check: 'Totals with tax.' }]),
+          maybe: JSON.stringify([{ id: 'p3/Add customer', howItRelates: 'Customers place orders.', line: 'L', check: 'C' }]),
+        }),
+      );
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    const d = (await store.getPage('p1'))?.draft as Draft;
+    expect(d.fns).toEqual([fn('Place order', [{ entity: 'Order', field: 'Total', letters: ['C'] }], [])]);
+    expect(d.affected.find((a) => a.id === 'p1/Place order')).toMatchObject({ line: 'Its total changes.', check: 'Totals with tax.' });
+    expect(d.maybe.map((m) => m.id)).toEqual(['p3/Add customer']);
+  });
+
+  it('an AI list that is not a list at all counts as empty: the check is kept, never thrown away', async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat)
+      .mockResolvedValueOnce(change([{ table: 'Order', field: 'Total', item: 'Rule', before: 'a', after: 'b', kind: 'Changed' }, null as never]))
+      .mockResolvedValueOnce(tool('save_impact', { affected: 42, maybe: 'not a list', places: { what: 'no' } }));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    const rec = await store.getPage('p1');
+    expect(rec?.state).toBe('review');
+    expect(rec?.draft?.affected.find((a) => a.id === 'p1/Place order')).toMatchObject({ line: '', check: '' });
+    expect(rec?.draft?.maybe).toEqual([]);
+  });
+
   it('Maybe Affected holds the AI guesses from learned functions, each with how it relates', async () => {
     await project();
     confluence(3);
