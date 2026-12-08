@@ -37,11 +37,15 @@ import { stateText } from '../types';
 import type { AskedQuestion, FnRow, Letter, PageState, SpaceView } from '../types';
 import { AiTag, budgetLine, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken, usd } from './ui';
 import { PageWindow } from './window';
+import { NEW_JIRA, SAMPLE } from '../sample';
 
 const narrow = xcss({ maxWidth: '320px' });
 const tabBody = xcss({ paddingTop: 'space.200' });
 const narrowSearch = xcss({ width: '320px' });
 const narrowStatus = xcss({ width: '240px' });
+const jiraPick = xcss({ width: '360px' }); // fits "New Jira Space: Mise en Place Sample"
+const stepList = xcss({ paddingInlineStart: 'space.500' }); // lines up with the step's words, past its number
+const sampleTitle = xcss({ width: '240px' });
 const stepNow = xcss({ padding: 'space.200', borderColor: 'color.border.selected', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'radius.medium', backgroundColor: 'color.background.selected' });
 const menuCol = xcss({ width: '200px', minWidth: '200px' });
 const viewCol = xcss({ flexGrow: 1, minWidth: '0' });
@@ -122,7 +126,9 @@ const App = () => {
   const [view, setView] = useState<SpaceView | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [jira, setJira] = useState<Pick | null>(null);
+  const newJira = { label: 'New Jira Space: Mise en Place Sample', value: NEW_JIRA };
+  const [jira, setJira] = useState<Pick | null>(newJira);
+  const [noNewSpace, setNoNewSpace] = useState(false); // Jira refused to create it (not a Jira admin): pick one instead
   const [projects, setProjects] = useState<Pick[] | null>(null); // null = still asking Jira
   const [projectsFailed, setProjectsFailed] = useState(false);
   const [sampleError, setSampleError] = useState('');
@@ -168,7 +174,6 @@ const App = () => {
       .then((list) => {
         const opts = (list as { key: string; name: string }[]).map((p) => ({ label: `${p.key} (${p.name})`, value: p.key }));
         setProjects(opts);
-        if (opts.length === 1) setJira(opts[0]);
       })
       .catch(() => setProjectsFailed(true));
     // "Open This Doc in Mise en Place" links to .../mise-en-place/doc/<page id>: show that doc.
@@ -195,8 +200,12 @@ const App = () => {
     setLoading(true);
     setSampleError('');
     try {
-      const r = await invoke<{ error?: string }>('loadSampleData', { project: jira?.value });
-      setSampleError((r as { error?: string }).error ?? '');
+      const r = (await invoke('loadSampleData', { project: jira?.value })) as { error?: string; noNewSpace?: boolean };
+      setSampleError(r.error ?? '');
+      if (r.noNewSpace) {
+        setNoNewSpace(true);
+        setJira(null);
+      }
     } catch {
       setSampleError("Couldn't reach Jira or Confluence");
     }
@@ -408,10 +417,30 @@ const App = () => {
   }));
 
   // Get Started: the walkthrough for someone trying the app. A step ticks itself when the app sees it done.
+  const sampleDocs = (docs ?? []).filter((d) => SAMPLE.some((s) => s.title === d.title));
+  const firstWriting = sampleDocs.find((d) => d.state === 'writing');
+  // Step 2: the sample docs only (the space may hold other pages), the next one to mark in blue.
+  const sampleList = (
+    <Box xcss={stepList}>
+      <Stack space="space.100">
+        {sampleDocs.map((d) => (
+          <Inline key={d.pageId} space="space.200" alignBlock="center">
+            <Box xcss={sampleTitle}>{link(`/wiki/pages/viewpage.action?pageId=${d.pageId}`, d.title)}</Box>
+            <StateTag state={d.state} />
+            {d.state === 'writing' && <Button appearance={d === firstWriting ? 'primary' : 'default'} onClick={() => setOpenDoc(d.pageId)}>Mark as Ready</Button>}
+          </Inline>
+        ))}
+      </Stack>
+    </Box>
+  );
   const states = view.functions.map((f) => f.state);
   const steps = [
     { title: 'Load the Sample Docs', line: 'Creates the sample requirement pages in this space, and their Jira tickets in the Jira space you pick.', done: view.sampleLoaded, doneLine: 'Done: the sample docs are in this space.' },
-    { title: 'Mark a Doc as Ready', line: 'Pick a sample doc. The AI reads it, and you check what it learned before saving.', done: learnedCount > 0 },
+    {
+      title: 'Mark the Sample Docs as Ready',
+      line: 'Mise en Place only knows the docs you mark as ready. Mark each sample doc below: the AI reads it, and you check what it learned before saving.',
+      done: sampleDocs.length > 0 && sampleDocs.every((d) => d.state !== 'writing'), // all of them: an edit is followed into the other docs
+    },
     { title: 'Edit a Ready Doc', line: 'Open a ready doc in Confluence, change something in it, and click Update.', done: view.changeLog.length > 0 || states.some((st) => st === 'review' || st === 'held' || st === 'failed') },
     { title: 'See the Change', line: 'Check what changed and the functions it touches, then post to the Jira tickets.', done: view.changeLog.some((c) => c.outcome === 'Posted') },
     { title: 'See the Comment in Jira', line: 'Open a ticket to see what the team gets.', done: false },
@@ -427,24 +456,31 @@ const App = () => {
     i === 0 ? (
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="end">
-          <Box xcss={narrowStatus}>
+          <Box xcss={jiraPick}>
             <Stack space="space.050">
               <Label labelFor="jira-space">Jira Space for the Tickets</Label>
-              <Select inputId="jira-space" options={projects ?? []} value={jira} isLoading={!projects && !projectsFailed} onChange={(o: Pick) => setJira(o)} />
+              <Select inputId="jira-space" options={noNewSpace ? (projects ?? []) : [newJira, ...(projects ?? [])]} value={jira} isLoading={!projects && !projectsFailed} onChange={(o: Pick) => setJira(o)} />
             </Stack>
           </Box>
           <Button appearance="primary" isDisabled={!jira || loading} onClick={loadSample}>Load Sample Data</Button>
           {loading && <Spinner label="Loading the sample data" />}
         </Inline>
         {projectsFailed && <Text size="small" color="color.text.danger">Couldn't list the Jira spaces. Reload the page to try again.</Text>}
-        {projects?.length === 0 && <Text size="small" color="color.text.subtle">No Jira space found where you can create tickets.</Text>}
+        {noNewSpace && <Text size="small" color="color.text.danger">Couldn't create the Jira space. Pick one instead.</Text>}
+        {noNewSpace && projects?.length === 0 && <Text size="small" color="color.text.subtle">No Jira space found where you can create tickets.</Text>}
+        {/* ponytail: every space has a home page, so more than one page that isn't the sample's means the person's own pages */}
+        {!view.sampleLoaded && (docs ?? []).filter((d) => !SAMPLE.some((s) => s.title === d.title)).length > 1 && (
+          <SectionMessage appearance="warning">
+            <Text>This space already has pages. The sample adds its own pages here. For a clean try, create a new space and open Mise en Place there.</Text>
+          </SectionMessage>
+        )}
         {sampleError && (
           <SectionMessage appearance="error" title="Couldn't Load All the Sample Data">
             <Text>{`${sampleError}. What is already made stays.`} Click Load Sample Data again to finish the rest.</Text>
           </SectionMessage>
         )}
       </Stack>
-    ) : i === 1 || i === 3 ? (
+    ) : i === 3 ? (
       <Button appearance="primary" onClick={() => setMenu(DOCS)}>Open Docs in This Space</Button>
     ) : i === 2 && readyDoc ? (
       <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(`${site}/wiki/pages/viewpage.action?pageId=${readyDoc.pageId}`)}>Open a Ready Doc</Button>
@@ -459,6 +495,7 @@ const App = () => {
       </Stack>
       {steps.map((st, i) => (
         <Box key={st.title} xcss={i === now ? stepNow : card}>
+          <Stack space="space.200">
           <Inline space="space.200" alignBlock="start" spread="space-between" shouldWrap>
             <Inline space="space.200" alignBlock="start">
               {st.done ? <Icon glyph="check-circle" label="Done" color="color.icon.success" /> : <Badge appearance={i === now ? 'primary' : 'default'}>{i + 1}</Badge>}
@@ -470,6 +507,8 @@ const App = () => {
             </Inline>
             {i === now && stepAction(i)}
           </Inline>
+          {i === now && i === 1 && sampleList}
+          </Stack>
         </Box>
       ))}
       {dev && (

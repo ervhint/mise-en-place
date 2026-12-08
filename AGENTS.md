@@ -90,7 +90,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 | `spend:<yyyy-mm>` | dollars spent on this site this month | now (U3) |
 | `usage:<time>:<uuid>` | one AI job (U14): its space, doc, what (read, gaps, check), model, dollars, failed (ai, none), `tidiedBy` when Sonnet tidied its answer; never deleted, like the spend | now (U14, 8 Dec) |
 | `notReq` | page ids in Not Requirement Specs | now; U1 adds the space |
-| `sample:<spaceId>` | the Jira project picked, tickets and pages made (by title), `done` | now (U2; `sampleLoaded` is gone) |
+| `sample:<spaceId>` | the Jira project picked, tickets and pages made (by title), `done`, `made` (the app created that Jira space, 8 Dec) | now (U2; `sampleLoaded` is gone) |
 | `flags`, `changeLog` | old prototype keys | gone (U6, U7); `resetAll` no longer deletes them |
 
 **Resolvers** (screen calls, `src/resolvers/index.ts`)
@@ -104,7 +104,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 
 **AI** (U3, built): `@forge/llm` (`chat`), with the manifest's `llm` module (`model: [claude]`); deployed as major version 6 and upgraded on the developer site (Confluence and Jira). Text only. Every call goes through `src/ai.ts`. Cost per reading (T-3.9, 2 Dec): Haiku 5.5 $0.0015, Sonnet 5.5 $0.006, Opus 5.5 $0.014. A change check on Opus 5.5: about $0.05 (T-5.7).
 
-**Scopes**: now `storage:app`, `read:page:confluence`, `read:user:confluence`, `read:confluence-content.summary` (U1; the last one is required by the page-updated event), `read:space:confluence` (U8, the agent's space list; deployed 8.0.0 and upgraded on the site 3 Dec). U2 added `write:page:confluence`, `read:jira-work`, `write:jira-work` (built, not yet deployed). Planned: the Confluence user read scope for real names (U3); Jira `read:jira-work` (U2 project list and tickets; later watchers, history), `write:jira-work` (U2 tickets and links; U6 comments), `read:jira-user` (U6 people). Each new scope needs `forge install --upgrade` on the developer site.
+**Scopes** (8 Dec: `manage:jira-configuration` added for Get Started's new Jira space, `createSampleProject` in `src/jira.ts`; only a Jira admin can use it): now `storage:app`, `read:page:confluence`, `read:user:confluence`, `read:confluence-content.summary` (U1; the last one is required by the page-updated event), `read:space:confluence` (U8, the agent's space list; deployed 8.0.0 and upgraded on the site 3 Dec). U2 added `write:page:confluence`, `read:jira-work`, `write:jira-work` (built, not yet deployed). Planned: the Confluence user read scope for real names (U3); Jira `read:jira-work` (U2 project list and tickets; later watchers, history), `write:jira-work` (U2 tickets and links; U6 comments), `read:jira-user` (U6 people). Each new scope needs `forge install --upgrade` on the developer site.
 
 **Forge variables**: `AI_CAP_USD`, the AI cap per site per month: `15` in development (set 2 Dec), `3` in production (not set yet; unset also means 3). `forge variables set -e <env> AI_CAP_USD <n>`, then deploy. Not a secret. No other variables or secrets so far.
 

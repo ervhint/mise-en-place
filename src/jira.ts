@@ -24,6 +24,20 @@ export async function listProjects(): Promise<Project[]> {
   }
 }
 
+// Get Started: a new Jira space for the sample, a Kanban like the example project's. Jira lets only a Jira admin do this.
+// A key or name already taken (Jira answers 400) gets the next number: MEPS, MEPS2... up to MEPS9.
+export async function createSampleProject(accountId: string): Promise<string> {
+  for (let n = 1; n < 10; n++) {
+    const no = n === 1 ? '' : String(n);
+    const res = await api.asUser().requestJira(
+      route`/rest/api/3/project`,
+      json({ key: `MEPS${no}`, name: `Mise en Place Sample${no && ' ' + no}`, leadAccountId: accountId, projectTypeKey: 'software', projectTemplateKey: 'com.pyxis.greenhopper.jira:gh-simplified-kanban-classic', assigneeType: 'UNASSIGNED' }),
+    );
+    if (res.status !== 400) return (await read<{ key: string }>(res, "Couldn't create the Jira space")).key;
+  }
+  throw new Error("Couldn't create the Jira space: every name is taken");
+}
+
 // "Story" if the project has it, else its first ticket type that isn't a sub-task.
 export async function issueTypeId(projectKey: string): Promise<string> {
   const res = await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}`);

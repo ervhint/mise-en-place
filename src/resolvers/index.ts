@@ -6,8 +6,8 @@ import { aiJobs, startCheck } from '../checkEdit';
 import { getPageInfo, userName } from '../confluence';
 import { noticeEdit } from '../events';
 import { buildComment, docOf } from '../comment';
-import { addComment, assigneesOf, listProjects, peopleOn } from '../jira';
-import { SAMPLE } from '../sample';
+import { addComment, assigneesOf, createSampleProject, listProjects, peopleOn } from '../jira';
+import { NEW_JIRA, SAMPLE } from '../sample';
 import { loadSample } from '../sampleLoad';
 import { addQuestions, closeAnswered, readCost } from '../learnDoc';
 import { waitingChanges } from '../changes';
@@ -321,10 +321,24 @@ resolver.define('listJiraProjects', () => listProjects());
 resolver.define('loadSampleData', async ({ payload, context }) => {
   const spaceId = spaceOf(context);
   const { project } = payload as { project: string };
+  const accountId = (context as { accountId?: string }).accountId;
   const saved = await store.getSample(spaceId);
-  const items = saved?.project === project ? saved.items : {}; // tickets made in another project don't count here
-  const result = await loadSample({ spaceId, projectKey: project, accountId: (context as { accountId?: string }).accountId }, SAMPLE, items);
-  await store.putSample(spaceId, { project, items, done: result.left === 0 });
+  let key = project;
+  if (project === NEW_JIRA) {
+    if (saved?.made) key = saved.project; // this space made one already: use it again
+    else {
+      try {
+        key = await createSampleProject(accountId ?? '');
+      } catch (e) {
+        console.error("Couldn't create the Jira space", e); // e.g. the person isn't a Jira admin
+        return { noNewSpace: true };
+      }
+    }
+  }
+  const made = project === NEW_JIRA || (saved?.project === key && saved.made);
+  const items = saved?.project === key ? saved.items : {}; // tickets made in another project don't count here
+  const result = await loadSample({ spaceId, projectKey: key, accountId }, SAMPLE, items);
+  await store.putSample(spaceId, { project: key, items, done: result.left === 0, made });
   return result;
 });
 

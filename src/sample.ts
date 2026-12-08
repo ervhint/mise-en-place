@@ -1,6 +1,9 @@
 // The sample requirement pages Load Sample Data makes. One list: swapping the sample changes this file only (AC-2.6).
 // The words are the five Clinic Booking pages Laras accepted on 19 Nov (docs/EXAMPLE-PROJECT.md), copied as they are on the site,
 // without the test edits made to them since.
+// The "New Jira Space" option in Get Started. Jira keys are capitals, so it can't be a real key.
+export const NEW_JIRA = 'new';
+
 export type SamplePage = {
   title: string;
   purpose: string;

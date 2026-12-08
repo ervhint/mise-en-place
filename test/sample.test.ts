@@ -2,7 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '@forge/api';
 import { loadSample, type Known } from '../src/sampleLoad';
-import { listProjects } from '../src/jira';
+import { createSampleProject, listProjects } from '../src/jira';
+import { handler } from '../src/resolvers';
+import * as store from '../src/store';
 import type { SamplePage } from '../src/sample';
 
 const pages: SamplePage[] = ['Alpha', 'Beta', 'Gamma'].map((title) => ({ title, purpose: `${title} purpose`, steps: ['One'], rules: ['Rule'] }));
@@ -15,12 +17,16 @@ let issues: { key: string; self: string; summary: string; assignee?: string; lin
 let confPages: { id: string; title: string; body: string }[];
 let refuseTicket: number | null; // the Nth ticket Jira refuses
 let blindSearch: boolean; // Jira's search has not caught up yet
+let projects: string[]; // Jira space keys that exist
+let notAdmin: boolean; // Jira refuses to create a Jira space
 
 beforeEach(() => {
   issues = [];
   confPages = [];
   refuseTicket = null;
   blindSearch = false;
+  projects = ['PRJ'];
+  notAdmin = false;
   vi.mocked(api.asUser().requestJira).mockImplementation(async (url, init) => {
     const u = decodeURIComponent((url as { value: string }).value);
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -28,7 +34,13 @@ beforeEach(() => {
       const title = u.match(/summary ~ "\\"(.*)\\""/)?.[1];
       return ok({ issues: blindSearch ? [] : issues.filter((i) => i.summary === title).map((i) => ({ key: i.key, self: i.self, fields: { summary: i.summary } })) });
     }
-    if (u.endsWith('/project/PRJ')) return ok({ issueTypes: [{ id: '1', name: 'Task', subtask: false }, { id: '2', name: 'Story', subtask: false }] });
+    if (u.endsWith('/project') && init?.method === 'POST') {
+      if (notAdmin) return no(403);
+      if (projects.includes(body.key)) return no(400);
+      projects.push(body.key);
+      return ok({ key: body.key });
+    }
+    if (projects.some((k) => u.endsWith(`/project/${k}`))) return ok({ issueTypes: [{ id: '1', name: 'Task', subtask: false }, { id: '2', name: 'Story', subtask: false }] });
     if (u.endsWith('/issue')) {
       if (issues.length + 1 === refuseTicket) return no(403);
       const n = issues.length + 1;
@@ -117,5 +129,30 @@ describe('the Jira project list', () => {
       .mockResolvedValueOnce(ok({ values: [{ key: 'B', name: 'Bee' }], isLast: true }));
     expect(await listProjects()).toEqual([{ key: 'A', name: 'Ay' }, { key: 'B', name: 'Bee' }]);
     expect((vi.mocked(api.asUser().requestJira).mock.calls[0][0] as unknown as { value: string }).value).toContain('action=create');
+  });
+});
+
+describe('a new Jira space for the sample', () => {
+  const call = (payload: object) => handler({ call: { functionKey: 'loadSampleData', payload }, context: { extension: { space: { id: 's9' } }, accountId: 'acc1' } } as never, {} as never);
+  const creates = () => vi.mocked(api.asUser().requestJira).mock.calls.filter(([u, init]) => init?.method === 'POST' && (u as unknown as { value: string }).value.endsWith('/project'));
+
+  it('takes the next number when the key is taken, with the person who clicked as lead', async () => {
+    projects.push('MEPS');
+    expect(await createSampleProject('acc1')).toBe('MEPS2');
+    expect(JSON.parse(String(creates().at(-1)![1]!.body))).toMatchObject({ key: 'MEPS2', name: 'Mise en Place Sample 2', leadAccountId: 'acc1' });
+  });
+
+  it('is made once per space: a second click uses it again', async () => {
+    await call({ project: 'new' });
+    await call({ project: 'new' });
+    expect(creates()).toHaveLength(1);
+    expect(await store.getSample('s9')).toMatchObject({ project: 'MEPS', made: true, done: true });
+  });
+
+  it('says so when Jira refuses to create it, and makes nothing', async () => {
+    notAdmin = true;
+    expect(await call({ project: 'new' })).toEqual({ noNewSpace: true });
+    expect(issues).toHaveLength(0);
+    expect(confPages).toHaveLength(0);
   });
 });
