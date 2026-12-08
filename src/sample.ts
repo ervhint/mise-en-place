@@ -12,6 +12,8 @@ export const SAMPLE_EDIT = {
   why: 'patients with no phone number never get their reminder SMS. Mise en Place will find every function that uses the phone number. That includes',
   other: 'Send reminder SMS',
   otherWhy: `, which calls it "patient mobile" and isn't linked to this doc.`,
+  changed: 'the phone number is now required.', // step 4: what See the Change should say
+  data: 'phone number',
 };
 
 export type SamplePage = {

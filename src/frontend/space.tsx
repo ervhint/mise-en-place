@@ -147,6 +147,7 @@ const App = () => {
   const [answering, setAnswering] = useState<AskedQuestion | null>(null);
   const [seeing, setSeeing] = useState<AskedQuestion | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [sawComment, setSawComment] = useState(false); // step 5: the app can't see the Jira tab, so the click ticks it (until a reload)
 
   const refresh = () =>
     invoke<SpaceView>('getSpaceView')
@@ -457,8 +458,25 @@ const App = () => {
           <Text size="small" color="color.text.subtle">The check takes about a minute. Then come back here: Try It → Get Started.</Text>
         </Stack>
       ), done: view.changeLog.length > 0 || states.some((st) => st === 'review' || st === 'held' || st === 'failed') },
-    { title: 'See the Change', line: 'Check what changed and the functions it touches, then post to the Jira tickets.', done: view.changeLog.some((c) => c.outcome === 'Posted') },
-    { title: 'See the Comment in Jira', line: 'Open a ticket to see what the team gets.', done: false },
+    {
+      title: 'See the Change',
+      line: (
+        <Stack space="space.050">
+          <Text size="small" color="color.text.subtle">In <Strong>Changes to Review</Strong>, click <Strong>See the Change</Strong> on {SAMPLE_EDIT.doc} and look for:</Text>
+          <List type="unordered">
+            <ListItem><Text size="small" color="color.text.subtle"><Strong>What Changed:</Strong> {SAMPLE_EDIT.changed}</Text></ListItem>
+            <ListItem>
+              <Text size="small" color="color.text.subtle">
+                <Strong>Functions Affected:</Strong> <Strong>{SAMPLE_EDIT.other}</Strong>, tagged <Strong>From Another Doc</Strong>. Nobody linked it to {SAMPLE_EDIT.doc}, but it uses the same {SAMPLE_EDIT.data}.
+              </Text>
+            </ListItem>
+          </List>
+          <Text size="small" color="color.text.subtle">Then click <Strong>Post to Jira Tickets</Strong> at the bottom. This adds a comment to each affected function's ticket, for the people on it.</Text>
+        </Stack>
+      ),
+      done: view.changeLog.some((c) => c.outcome === 'Posted'),
+    },
+    { title: 'See the Comment in Jira', line: 'Open a ticket to see what the team gets.', done: sawComment },
   ];
   const now = steps.findIndex((st) => !st.done);
   // From the newest post: a ticket of another doc (one nobody linked to the edit), else the edited doc's own.
@@ -494,12 +512,14 @@ const App = () => {
           </SectionMessage>
         )}
       </Stack>
-    ) : i === 1 || i === 3 ? (
+    ) : i === 3 ? (
+      <Button appearance="primary" onClick={() => pick(CHANGES)}>Open Changes to Review</Button>
+    ) : i === 1 ? (
       <Button appearance="primary" onClick={() => setMenu(DOCS)}>Open Docs in This Space</Button>
     ) : i === 2 && editDoc ? (
       <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(editUrl)}>{`Open ${SAMPLE_EDIT.doc}`}</Button>
     ) : i === 4 && postedTicket ? (
-      <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(`${site}/browse/${postedTicket}`)}>{`Open ${postedTicket} in Jira`}</Button>
+      <Button appearance="primary" iconAfter="shortcut" onClick={() => { setSawComment(true); router.open(`${site}/browse/${postedTicket}`); }}>{`Open ${postedTicket} in Jira`}</Button>
     ) : null;
   const getStarted = (
     <Stack space="space.200">
