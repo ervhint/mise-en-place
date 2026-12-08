@@ -3,7 +3,7 @@
 // (2) the functions this space's matrix says use the changed data → a line and a check for each, plus Maybe Affected.
 import { Queue } from '@forge/events';
 import { askAI, budgetLeft, BudgetUsedUp, record } from './ai';
-import { getPageBody, ticketsIn } from './confluence';
+import { decode, docText, getPageBody, ticketsIn } from './confluence';
 import { answered, ANSWER_RULE, answerOf, clean, LIST_RULE, list, notAskedBefore, keepAnswered, LETTERS, projectMemory, questionMemory, saveFunctions, text } from './learnDoc';
 import type { Paid } from './ai';
 import type { AiFn } from './learnDoc';
@@ -150,10 +150,9 @@ export function lookup(learned: (Learned & { id: string })[], changes: { table: 
 
 // U10: storage format to plain text; table cells split by " | ".
 const plain = (html: string) =>
-  html
+  decode(html
     .replace(/<\/t[dh]>/g, ' | ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .replace(/\s*\|\s*$/, '')
     .trim();
@@ -190,13 +189,14 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page'], paid: Paid):
   const [before, after] = await Promise.all([getPageBody(rec.pageId, edit.fromVersion), getPageBody(rec.pageId, edit.toVersion)]);
   const spaceId = rec.spaceId ?? after.spaceId;
   const memory = await projectMemory(spaceId, rec.pageId);
-  const { earlier, open, prompt } = await questionMemory(spaceId);
+  // cut 1 (8 Dec): only the questions about this doc's data (its own, its tables' docs', its tables' CRUD Check gaps)
+  const { earlier, open, prompt } = await questionMemory(spaceId, { pageId: rec.pageId, tables: (rec.fns ?? []).flatMap((f) => f.rows.map((r) => r.entity)) });
   const res = await askAI({
     messages: [
       { role: 'system', content: CHANGE_SYSTEM },
       {
         role: 'user',
-        content: `Project memory:\n${JSON.stringify(memory)}\n\n${prompt}\n\nFunctions learned from the ready version: ${JSON.stringify(rec.fns ?? [])}\n\nJira keys on the new version: ${ticketsIn(after.body).join(', ') || 'none'}\n\nThe doc "${after.title}", ready version ${edit.fromVersion} (Confluence storage format):\n${before.body}\n\nThe new version ${edit.toVersion}:\n${after.body}`,
+        content: `Project memory:\n${JSON.stringify(memory)}\n\n${prompt}\n\nFunctions learned from the ready version: ${JSON.stringify(rec.fns ?? [])}\n\nJira keys on the new version: ${ticketsIn(after.body).join(', ') || 'none'}\n\nThe doc "${after.title}", ready version ${edit.fromVersion} (plain text: # headings, - list items, table cells split by |):\n${docText(before.body)}\n\nThe new version ${edit.toVersion}:\n${docText(after.body)}`,
       },
     ],
     tools: [saveChange],

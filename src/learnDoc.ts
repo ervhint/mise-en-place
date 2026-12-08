@@ -1,7 +1,7 @@
 // U3: the queue worker that learns one doc with the AI. The screen put a job on the queue (readPage) and asks for it (getJob).
 import { askAI, BudgetUsedUp, estimate, record, TIDY_MODEL, TIDY_NAME } from './ai';
 import type { Paid } from './ai';
-import { getPageBody, ticketsIn } from './confluence';
+import { docText, getPageBody, ticketsIn } from './confluence';
 import { buildMatrix } from './matrix';
 import * as store from './store';
 import type { Answer, Found, Learned, Letter, Question } from './types';
@@ -26,13 +26,21 @@ export const LIST_RULE = 'Fill each list as a list, never as text.';
 export const ANSWER_RULE = 'Check the open questions too: when the doc answers one, or now does what a gap question asks about, put it in answered with its id and the answer in one sentence. Answer only from what the doc says.';
 
 // This space's questions for the AI, each sent once: the open ones (New or Waiting for the Client) with their ids, so it can
-// say which a doc answers, and the closed ones as text, so it never asks them again. `earlier` is every one of them.
-export async function questionMemory(spaceId: string) {
+// say which a doc answers, and the closed ones as text, so it never asks them again. `earlier` is every one of them (the
+// AI's new questions are checked against all). `about` (a change check, cut 1, 8 Dec): only the questions about this doc's
+// data: its own, those of the docs that use one of its tables, and the CRUD Check questions about its tables.
+// A reading gets them all: a new doc can answer any open question (AC-9.3).
+export async function questionMemory(spaceId: string, about?: { pageId: string; tables: string[] }) {
   const answers = await store.getAnswers();
   const earlier = (await store.allQuestions()).filter((q) => q.spaceId === spaceId);
+  const tables = new Set(about?.tables.map((t) => t.toLowerCase()));
+  const near = about
+    ? new Set([about.pageId, ...(await store.allPages()).filter((p) => p.spaceId === spaceId && p.fns?.some((f) => f.rows.some((r) => tables.has(r.entity.toLowerCase())))).map((p) => p.pageId)])
+    : null;
+  const sent = earlier.filter((q) => !near || (q.table ? tables.has(q.table.toLowerCase()) : near.has(q.pageId)));
   const isOpen = (q: Question) => !answers[q.id] || answers[q.id].status === 'Waiting' || answers[q.id].status === 'To Write';
-  const open = earlier.filter(isOpen).map((q) => ({ id: q.id, text: q.text, ...(q.table ? { table: q.table, missing: q.letter } : { doc: q.doc }) }));
-  const closed = earlier.filter((q) => !isOpen(q)).map((q) => q.text);
+  const open = sent.filter(isOpen).map((q) => ({ id: q.id, text: q.text, ...(q.table ? { table: q.table, missing: q.letter } : { doc: q.doc }) }));
+  const closed = sent.filter((q) => !isOpen(q)).map((q) => q.text);
   return { earlier, open, prompt: `Open questions: ${JSON.stringify(open)}\n\nAlready asked and closed: ${JSON.stringify(closed)}` };
 }
 
@@ -292,9 +300,10 @@ export async function readCost(pageId: string) {
   const page = await getPageBody(pageId);
   const memory = await projectMemory(page.spaceId, pageId);
   const { prompt } = await questionMemory(page.spaceId);
-  const sent = SYSTEM.length + JSON.stringify(saveFunctions).length + JSON.stringify(memory).length + prompt.length + page.body.length + 3000; // +3000: the gap question call
+  const text = docText(page.body);
+  const sent = SYSTEM.length + JSON.stringify(saveFunctions).length + JSON.stringify(memory).length + prompt.length + text.length + 3000; // +3000: the gap question call
   // ponytail: the answer's length is guessed from the doc's length; tune it from real readings if estimates drift
-  return estimate(sent, 300 + page.body.length / 30);
+  return estimate(sent, 300 + text.length / 10);
 }
 
 export async function learn(pageId: string): Promise<store.Job> {
@@ -313,7 +322,7 @@ export async function learn(pageId: string): Promise<store.Job> {
         { role: 'system', content: SYSTEM },
         {
           role: 'user',
-          content: `Project memory:\n${JSON.stringify(memory)}\n\n${prompt}\n\nJira keys on this page: ${tickets.join(', ') || 'none'}\n\nThe doc "${page.title}" (Confluence storage format):\n${page.body}`,
+          content: `Project memory:\n${JSON.stringify(memory)}\n\n${prompt}\n\nJira keys on this page: ${tickets.join(', ') || 'none'}\n\nThe doc "${page.title}" (plain text: # headings, - list items, table cells split by |):\n${docText(page.body)}`,
         },
       ],
       tools: [saveFunctions],

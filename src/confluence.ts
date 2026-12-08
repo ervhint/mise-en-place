@@ -31,6 +31,26 @@ export async function getPageBody(pageId: string, version?: number): Promise<Pag
   return { title: p.title, spaceId: String(p.spaceId), version: p.version, body: p.body?.storage?.value ?? '' };
 }
 
+// HTML entities as the characters they stand for.
+export const decode = (s: string) => s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+
+// Cut 2 (8 Dec): a page as the AI reads it, at about a third of the storage format's size: one line per heading ("## …"),
+// paragraph, list item ("- …") and table row (cells split by " | "); code blocks and Jira keys kept as text.
+export const docText = (html: string) =>
+  decode(
+    html
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, code: string) => code.replace(/</g, '&lt;').replace(/>/g, '&gt;'))
+      .replace(/<t([dh])\b[^>]*>([\s\S]*?)<\/t\1>/g, (_, __, cell: string) => `${cell.replace(/<[^>]+>/g, ' ')} | `) // a cell is one piece of text, even with paragraphs inside
+      .replace(/<\/(p|h[1-6]|li|tr|div|pre|blockquote|table)>|<br\s*\/?>/g, '\n')
+      .replace(/<h([1-6])\b[^>]*>/g, (_, n: string) => `${'#'.repeat(Number(n))} `)
+      .replace(/<li\b[^>]*>/g, '\n- ')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').replace(/\s*\|\s*$/, '').trim())
+    .filter((l) => l && l !== '-')
+    .join('\n');
+
 // The Jira tickets a page links: Jira macros and /browse/ links, each once, in page order.
 export function ticketsIn(body: string): string[] {
   const keys = [...body.matchAll(/ac:name="key">([A-Z][A-Z0-9_]+-\d+)<|\/browse\/([A-Z][A-Z0-9_]+-\d+)/g)].map((m) => m[1] ?? m[2]);
