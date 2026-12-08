@@ -390,7 +390,7 @@ const App = () => {
   const logRows = view.changeLog.filter((c) => has(c.title, c.headline, c.why, ...c.tickets)).map((c, i) => ({
     key: `${c.at}-${i}`,
     cells: [
-      { key: 'When', content: <Text size="small">{new Date(c.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Text> },
+      { key: 'When', content: <Text>{new Date(c.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Text> },
       { key: 'Doc', content: <Text>{`${c.title}, version ${c.fromVersion} → ${c.toVersion}`}</Text> },
       { key: 'What Changed', content: <Text>{c.headline}</Text> },
       { key: 'Why', content: c.why ? <Text>{c.why}</Text> : <Muted>—</Muted> },
@@ -779,6 +779,7 @@ const App = () => {
       emptyText: 'When a ready doc changes and you post it to the Jira tickets, or choose Tell Nobody, your decision is recorded here.',
       intro: '',
       head: ['When', 'Doc', 'What Changed', 'Why', 'Decision', 'Told'],
+      widths: [17, 15, 28, 14, 14, 12],
       tags: { 'What Changed': 'Written by the AI' },
       rows: logRows,
       partial: false,
@@ -799,11 +800,11 @@ const App = () => {
         emptyText: 'When the AI reads a doc or checks an edit in this space, it shows here with what it cost.',
         intro: 'Every time the AI read or checked something in this space, and what it cost.',
         head: ['When', 'What the AI Did', 'Doc', 'Model', 'Cost'],
-        widths: [21, 22, 25, 20, 12],
+        widths: [27, 19, 24, 18, 12],
         rows: u.rows.map((r, i) => ({
           key: `${r.at}-${i}`,
           cells: [
-            { key: 'When', content: <Text size="small">{new Date(r.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Text> },
+            { key: 'When', content: <Text>{new Date(r.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Text> },
             { key: 'What the AI Did', content: <Text>{r.failed === 'none' ? 'Read the Doc: No Functions Found' : r.failed ? usageFailed[r.what] : usageWhat[r.what]}</Text> },
             { key: 'Doc', content: r.what === 'gaps' ? <LinkButton onClick={() => pick('CRUD Check')}>CRUD Check</LinkButton> : link(`/wiki/pages/viewpage.action?pageId=${r.pageId}`, r.title) },
             {
