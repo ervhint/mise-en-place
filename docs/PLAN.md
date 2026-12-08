@@ -376,6 +376,17 @@ Acceptance (Given/When/Then):
 - AC-13.6 Given the counts, then they are built for real data: 0, 1 and many waiting changes; "{otherDocCount}" counts distinct other docs; the list pages at 20 like the other tables.
 Tests: T-13.1 (e2e), T-13.2 (e2e), T-13.3 (e2e), T-13.4 (e2e), T-13.5 (unit + e2e), T-13.6 (unit)
 
+### U14 — AI Usage: what the AI did and what it cost  (Should · added 8 Dec)
+Covers: "Be open about the AI" (§5 2026-11-19), N-3 (AI cost), US-25 (one space is one project)      Screens: S-05 (the app page: top line and a new menu item)      Depends on: U3, U5, U13      Est: 4h
+Why: the app page shows only the month's total ("AI used on this site this month: $x of $y"); nobody can see what made it up (Laras, 8 Dec). Words below are proposals; Laras sees every label before deploy.
+Acceptance (Given/When/Then):
+- AC-14.1 Given the top line, then it has a link "See What the AI Did" that opens a new menu item **AI Usage** under Changes.
+- AC-14.2 Given AI Usage, then it lists one row per AI job in this space, newest first: When ({date} {time}), What the AI Did (Read the Doc · Checked the Edit · Wrote Gap Questions), Doc ({docTitle} as a link, or "CRUD Check"), Model ({modelName}), Cost (${cost}). A change check is one row with the cost of both calls. A job that failed after being paid for still gets its row, marked as failed.
+- AC-14.3 Given another space on the site, then its rows never show here (US-25); one line under the table: "This space this month: ${spaceTotal}. Other spaces on this site: ${otherTotal}." so the numbers add up to the top line.
+- AC-14.4 Given real data: 0 rows (an empty-state line), 1, and thousands (one key per row, 20 a page like the other tables).
+- AC-14.5 Given a job, then saving its row adds no AI call and never stops the job if the save fails.
+Tests: T-14.1 (unit: one row per job, both calls summed, failed job kept), T-14.2 (unit: only this space; the two totals add up), T-14.3 (e2e: the link, the list, the empty state)
+
 ### Every Must story has a unit
 
 | Story | Unit | Story | Unit | Story | Unit |
