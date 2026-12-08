@@ -4,6 +4,16 @@
 // The "New Jira Space" option in Get Started. Jira keys are capitals, so it can't be a real key.
 export const NEW_JIRA = 'new';
 
+// Get Started step 3: the one line to add to a sample doc, and what it shows (docs/EXAMPLE-PROJECT.md §5).
+// The other doc uses the same data under another name and isn't linked: the moment the judge should see.
+export const SAMPLE_EDIT = {
+  doc: 'Register patient',
+  line: 'The phone number is required.',
+  why: 'patients with no phone number never get their reminder SMS. Mise en Place will find every function that uses the phone number. That includes',
+  other: 'Send reminder SMS',
+  otherWhy: `, which calls it "patient mobile" and isn't linked to this doc.`,
+};
+
 export type SamplePage = {
   title: string;
   purpose: string;

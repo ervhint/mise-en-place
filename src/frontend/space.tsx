@@ -6,6 +6,9 @@ import ForgeReconciler, {
   Box,
   Button,
   DynamicTable,
+  List,
+  ListItem,
+  Strong,
   Heading,
   Icon,
   Inline,
@@ -37,15 +40,13 @@ import { stateText } from '../types';
 import type { AskedQuestion, FnRow, Letter, PageState, SpaceView } from '../types';
 import { AiTag, budgetLine, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken, usd } from './ui';
 import { PageWindow } from './window';
-import { NEW_JIRA, SAMPLE } from '../sample';
+import { NEW_JIRA, SAMPLE, SAMPLE_EDIT } from '../sample';
 
 const narrow = xcss({ maxWidth: '320px' });
 const tabBody = xcss({ paddingTop: 'space.200' });
 const narrowSearch = xcss({ width: '320px' });
 const narrowStatus = xcss({ width: '240px' });
 const jiraPick = xcss({ width: '360px' }); // fits "New Jira Space: Mise en Place Sample"
-const stepList = xcss({ paddingInlineStart: 'space.500' }); // lines up with the step's words, past its number
-const sampleTitle = xcss({ width: '240px' });
 const stepNow = xcss({ padding: 'space.200', borderColor: 'color.border.selected', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'radius.medium', backgroundColor: 'color.background.selected' });
 const menuCol = xcss({ width: '200px', minWidth: '200px' });
 const viewCol = xcss({ flexGrow: 1, minWidth: '0' });
@@ -152,8 +153,10 @@ const App = () => {
       .then((v) => setView(v as SpaceView))
       .catch(() => setFailed(!view)); // a later reload that fails keeps what is on screen
   // While an edit is being checked, ask again every 3 seconds, so the row becomes the change (or Couldn't Check the Edit) by itself.
+  // Same while Get Started waits for the step 3 edit, which is made in another tab: the step ticks without a page reload.
+  const waitingForEdit = menuPick === START && !!view?.functions.some((f) => f.state === 'ready') && !view.changeLog.length && !view.changes.length;
   useEffect(() => {
-    if (!view?.changes.some((c) => c.state === 'review' && !c.headline)) return;
+    if (!waitingForEdit && !view?.changes.some((c) => c.state === 'review' && !c.headline)) return;
     const t = setTimeout(refresh, 3000);
     return () => clearTimeout(t);
   }, [view]);
@@ -418,35 +421,46 @@ const App = () => {
 
   // Get Started: the walkthrough for someone trying the app. A step ticks itself when the app sees it done.
   const sampleDocs = (docs ?? []).filter((d) => SAMPLE.some((s) => s.title === d.title));
-  const firstWriting = sampleDocs.find((d) => d.state === 'writing');
-  // Step 2: the sample docs only (the space may hold other pages), the next one to mark in blue.
-  const sampleList = (
-    <Box xcss={stepList}>
-      <Stack space="space.100">
-        {sampleDocs.map((d) => (
-          <Inline key={d.pageId} space="space.200" alignBlock="center">
-            <Box xcss={sampleTitle}>{link(`/wiki/pages/viewpage.action?pageId=${d.pageId}`, d.title)}</Box>
-            <StateTag state={d.state} />
-            {d.state === 'writing' && <Button appearance={d === firstWriting ? 'primary' : 'default'} onClick={() => setOpenDoc(d.pageId)}>Mark as Ready</Button>}
-          </Inline>
-        ))}
-      </Stack>
-    </Box>
-  );
+  const editDoc = sampleDocs.find((d) => d.title === SAMPLE_EDIT.doc);
+  const editUrl = `${site}/wiki/pages/viewpage.action?pageId=${editDoc?.pageId}`;
   const states = view.functions.map((f) => f.state);
   const steps = [
     { title: 'Load the Sample Docs', line: 'Creates the sample requirement pages in this space, and their Jira tickets in the Jira space you pick.', done: view.sampleLoaded, doneLine: 'Done: the sample docs are in this space.' },
     {
       title: 'Mark the Sample Docs as Ready',
-      line: 'Mise en Place only knows the docs you mark as ready. Mark each sample doc below: the AI reads it, and you check what it learned before saving.',
+      line: (
+        <Stack space="space.050">
+          <Text size="small" color="color.text.subtle">In Docs in This Space, click <Strong>Mark as Ready</Strong> on each of these docs:</Text>
+          <List type="unordered">
+            {SAMPLE.map((s) => s.title).sort((a, b) => a.localeCompare(b)).map((t) => (
+              <ListItem key={t}><Text size="small" color="color.text.subtle">{t}</Text></ListItem>
+            ))}
+          </List>
+          <Text size="small" color="color.text.subtle">For other pages that aren't requirement docs, click <Strong>Not a Requirement Spec</Strong>.</Text>
+          <Text size="small" color="color.text.subtle">When all are ready, come back here: Try It → Get Started.</Text>
+        </Stack>
+      ),
       done: sampleDocs.length > 0 && sampleDocs.every((d) => d.state !== 'writing'), // all of them: an edit is followed into the other docs
     },
-    { title: 'Edit a Ready Doc', line: 'Open a ready doc in Confluence, change something in it, and click Update.', done: view.changeLog.length > 0 || states.some((st) => st === 'review' || st === 'held' || st === 'failed') },
+    {
+      title: 'Edit a Ready Doc',
+      line: (
+        <Stack space="space.050">
+          <Text size="small" color="color.text.subtle">
+            Open {editDoc ? <Link href={editUrl} openNewTab>{SAMPLE_EDIT.doc}</Link> : SAMPLE_EDIT.doc}, click <Strong>Edit</Strong>, and add this line at the end of the page:
+          </Text>
+          <Text size="small"><Strong>{SAMPLE_EDIT.line}</Strong></Text>
+          <Text size="small" color="color.text.subtle">Then click <Strong>Update</Strong>.</Text>
+          <Text size="small" color="color.text.subtle">
+            Why: {SAMPLE_EDIT.why} <Strong>{SAMPLE_EDIT.other}</Strong>{SAMPLE_EDIT.otherWhy}
+          </Text>
+          <Text size="small" color="color.text.subtle">The check takes about a minute. Then come back here: Try It → Get Started.</Text>
+        </Stack>
+      ), done: view.changeLog.length > 0 || states.some((st) => st === 'review' || st === 'held' || st === 'failed') },
     { title: 'See the Change', line: 'Check what changed and the functions it touches, then post to the Jira tickets.', done: view.changeLog.some((c) => c.outcome === 'Posted') },
     { title: 'See the Comment in Jira', line: 'Open a ticket to see what the team gets.', done: false },
   ];
   const now = steps.findIndex((st) => !st.done);
-  const readyDoc = view.functions.find((f) => f.state === 'ready');
   // From the newest post: a ticket of another doc (one nobody linked to the edit), else the edited doc's own.
   const lastPost = view.changeLog.find((c) => c.outcome === 'Posted');
   const ownTickets = view.functions.filter((f) => f.pageId === lastPost?.pageId).flatMap((f) => f.tickets);
@@ -480,10 +494,10 @@ const App = () => {
           </SectionMessage>
         )}
       </Stack>
-    ) : i === 3 ? (
+    ) : i === 1 || i === 3 ? (
       <Button appearance="primary" onClick={() => setMenu(DOCS)}>Open Docs in This Space</Button>
-    ) : i === 2 && readyDoc ? (
-      <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(`${site}/wiki/pages/viewpage.action?pageId=${readyDoc.pageId}`)}>Open a Ready Doc</Button>
+    ) : i === 2 && editDoc ? (
+      <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(editUrl)}>{`Open ${SAMPLE_EDIT.doc}`}</Button>
     ) : i === 4 && postedTicket ? (
       <Button appearance="primary" iconAfter="shortcut" onClick={() => router.open(`${site}/browse/${postedTicket}`)}>{`Open ${postedTicket} in Jira`}</Button>
     ) : null;
@@ -495,20 +509,17 @@ const App = () => {
       </Stack>
       {steps.map((st, i) => (
         <Box key={st.title} xcss={i === now ? stepNow : card}>
-          <Stack space="space.200">
           <Inline space="space.200" alignBlock="start" spread="space-between" shouldWrap>
             <Inline space="space.200" alignBlock="start">
               {st.done ? <Icon glyph="check-circle" label="Done" color="color.icon.success" /> : <Badge appearance={i === now ? 'primary' : 'default'}>{i + 1}</Badge>}
               <Stack space="space.050">
                 <Text weight="semibold">{st.title}</Text>
-                <Text size="small" color="color.text.subtle">{st.line}</Text>
+                {typeof st.line === 'string' ? <Text size="small" color="color.text.subtle">{st.line}</Text> : st.line}
                 {st.done && st.doneLine && <Text size="small" color="color.text.success">{st.doneLine}</Text>}
               </Stack>
             </Inline>
             {i === now && stepAction(i)}
           </Inline>
-          {i === now && i === 1 && sampleList}
-          </Stack>
         </Box>
       ))}
       {dev && (
