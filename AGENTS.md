@@ -73,7 +73,10 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 - `src/checkEdit.ts` (U5): the change check on the queue: `startCheck` (queue it, or hold it for the budget), `checkEdit` (two AI calls: `save_change`, then `save_impact`), `lookup` (the matrix lookup by field, other name or table, all letters kept). `aiJobs` (the queue) lives here.
 - `src/agent.ts` (U8): `readProject`, the Rovo agent's one action (GET, read only). It asks Confluence as the person for the spaces they can see and returns, per space: ready docs (link, readyBy), functions, tickets, data with letters, not-learned docs, the Change Log, the Waiting questions. The agent's prompt is `src/rovo/prompt.txt`.
 - `src/changes.ts` (U13): `waitingChanges`, the docs waiting for review (Change to Review, held, failed, still checking), newest edit first, for the app page's Changes to Review (`SpaceView.changes`). `getPageView` also gives the draft `docTitles` (page id → title, read each time, never stored) so See the Change can name the doc a function comes from.
-- `src/frontend/*.tsx`: UI Kit screens (Shared components below).
+- `src/events.ts` (8 Dec, links-only edits): before a check, `noticeEdit` compares the ready version and the new one with the Jira links taken out (`words`); when only links changed, no AI call: each function keeps its kept tickets, loses removed ones, and gets a new ticket whose Jira title names it (`titlesOf` in `src/jira.ts`), else every function of the doc gets it; the doc stays Ready at the new version.
+- `src/learnDoc.ts` (8 Dec): `args` is the one door every AI answer passes (readings, gap questions, both change calls); it reads lists the AI wrote as text, at any depth. `list` (a non-list is empty, never a crash) and `text` read the answer's parts.
+- `src/ai.ts` (U14): `askAI(req, paid)` adds each call's cost to the job's tally; `record` saves one `usage:` row per job (a reading, its gap questions, a change check with both calls), never stopping the job.
+- `src/frontend/*.tsx`: UI Kit screens (Shared components below). The app page (space.tsx) loads the latest on every menu click (`pick`), and asks again every 3 s while a row says Checking the Edit…; `endStuckCheck` (resolvers) turns a check older than 4 minutes into Couldn't Check the Edit on both the app page and the window.
 
 **Storage keys** (Forge KVS, one key per record, docs/PLAN.md §3). Every record except `spend:` carries its `spaceId` (one space is one project, US-25).
 
@@ -84,6 +87,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 | `question:<uuid>` · `answer:<questionId>` | one AI question (its space, doc or table+letter) · what the BA did with it | now (U4; replace `answers`) |
 | `job:<pageId>` | one learn job: waiting / done / failed (`none`, `ai`, `budget`); the functions and the version read. A change check is kept on the page record instead (`edit`, `checkAt`, `draft`) | now (U3) |
 | `spend:<yyyy-mm>` | dollars spent on this site this month | now (U3) |
+| `usage:<time>:<uuid>` | one AI job (U14): its space, doc, what (read, gaps, check), model, dollars, failed (ai, none); never deleted, like the spend | now (U14, 8 Dec) |
 | `notReq` | page ids in Not Requirement Specs | now; U1 adds the space |
 | `sample:<spaceId>` | the Jira project picked, tickets and pages made (by title), `done` | now (U2; `sampleLoaded` is gone) |
 | `flags`, `changeLog` | old prototype keys | gone (U6, U7); `resetAll` no longer deletes them |
@@ -143,6 +147,7 @@ All in `src/frontend/ui.tsx` unless named. UI Kit's own Button, Select, Textfiel
 | `card`, `sunken`, `page` | ui.tsx | Box styles: bordered card, grey box, app page width |
 | `SideMenu` | ui.tsx | The menu inside the app page: groups of items, the chosen one blue |
 | `AiTag` | ui.tsx | Purple tag on what the AI wrote or read ("Written by the AI", "Learned by the AI", "The AI's Guess") |
-| `LinkButton` | ui.tsx | A button that looks like a link, for "just look" actions (See What It Learned, See in Data Dictionary) |
+| `LinkButton` | ui.tsx | A button that looks like a link, for "just look" actions (See What It Learned, See in Data Dictionary, See What the AI Did) |
+| `usd` | ui.tsx | Dollars as the BA reads them: "$0.14", or "less than $0.01" |
 | `buildComment` | `src/comment.ts` | The Jira comment (ADF), shared by the preview and the real post |
 - Laras's past-company habits ("Ready for build", one tester, Excel specs) are for the story and the demo only. Never app settings or examples in the app. The app must work for any company.

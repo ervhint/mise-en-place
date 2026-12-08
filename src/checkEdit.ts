@@ -2,7 +2,7 @@
 // (1) the ready version and the newest → what changed, and what the doc says now;
 // (2) the functions this space's matrix says use the changed data → a line and a check for each, plus Maybe Affected.
 import { Queue } from '@forge/events';
-import { askAI, budgetLeft, BudgetUsedUp } from './ai';
+import { askAI, budgetLeft, BudgetUsedUp, record } from './ai';
 import { getPageBody, ticketsIn } from './confluence';
 import { answered, ANSWER_RULE, args, clean, list, notAskedBefore, keepAnswered, LETTERS, projectMemory, questionMemory, saveFunctions, text } from './learnDoc';
 import type { AiFn } from './learnDoc';
@@ -183,7 +183,7 @@ export async function startCheck(rec: store.PageRecord, edit: Draft['page']): Pr
   return next;
 }
 
-async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Draft> {
+async function draftFor(rec: store.PageRecord, edit: Draft['page'], paid: { usd: number }): Promise<Draft> {
   const [before, after] = await Promise.all([getPageBody(rec.pageId, edit.fromVersion), getPageBody(rec.pageId, edit.toVersion)]);
   const spaceId = rec.spaceId ?? after.spaceId;
   const memory = await projectMemory(spaceId, rec.pageId);
@@ -199,7 +199,7 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Dra
     tools: [saveChange],
     tool_choice: { type: 'function', function: { name: 'save_change' } },
     max_completion_tokens: 16000,
-  });
+  }, paid);
   const found = args(res) ?? {};
   const details: Detail[] = list<Partial<Record<keyof Detail, string>>>(found.changes)
     .map((c) => ({ table: text(c.table), field: text(c.field), item: text(c.item), before: text(c.before), after: text(c.after), kind: c.kind as Detail['kind'] }))
@@ -248,7 +248,7 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page']): Promise<Dra
     tools: [saveImpact],
     tool_choice: { type: 'function', function: { name: 'save_impact' } },
     max_completion_tokens: 8000,
-  });
+  }, paid);
   type Said = { id?: string; line?: string; check?: string; howItRelates?: string };
   const said = args(res2) ?? {};
   draft.affected = sure.map((s) => {
@@ -276,12 +276,15 @@ export async function checkEdit(pageId: string) {
   const edit = rec?.edit;
   if (!rec || !edit || rec.state !== 'review' || rec.draft) return;
   let result: Partial<store.PageRecord>;
+  const paid = { usd: 0 };
   try {
-    result = { draft: await draftFor(rec, edit) };
+    result = { draft: await draftFor(rec, edit, paid) };
   } catch (e) {
     if (!(e instanceof BudgetUsedUp)) console.error('Checking an edit failed', e);
     result = { state: e instanceof BudgetUsedUp ? 'held' : 'failed' };
   }
+  // U14: one row for both calls, even when the result is dropped below (it was paid for)
+  await record(paid, { spaceId: rec.spaceId ?? '', pageId, title: edit.title, what: 'check', ...(result.state === 'failed' ? { failed: 'ai' as const } : {}) });
   // A newer edit while the AI worked has its own check on the queue: this one is dropped.
   const now = await store.getPage(pageId);
   if (now?.state !== 'review' || now.edit?.toVersion !== edit.toVersion || now.draft) return;

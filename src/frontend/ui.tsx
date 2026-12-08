@@ -109,6 +109,9 @@ export function StateTag({ state }: { state: PageState }) {
 }
 
 // "AI used on this site this month: $1.20 of $3.00": the app page and Is This Doc Ready?
+// Dollars as the BA reads them: "$0.14", or "less than $0.01" for the small ones.
+export const usd = (n: number) => (n > 0 && n < 0.005 ? 'less than $0.01' : `$${n.toFixed(2)}`);
+
 export const budgetLine = (b: { used: number; cap: number }) => `AI used on this site this month: $${b.used.toFixed(2)} of $${b.cap.toFixed(2)}`;
 
 // The one "AI budget used up" text, everywhere it shows.

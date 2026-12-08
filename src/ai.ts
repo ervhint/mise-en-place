@@ -2,7 +2,8 @@
 // calls Forge LLM, and adds the call's real cost after (docs/PLAN.md §4 rule 4).
 import { chat } from '@forge/llm';
 import type { Prompt } from '@forge/llm';
-import { addSpend, getSpend } from './store';
+import { addSpend, addUsage, getSpend } from './store';
+import type { Usage } from './types';
 
 declare const process: { env: Record<string, string | undefined> }; // Forge's Node runtime; no @types/node here
 
@@ -23,11 +24,27 @@ export const estimate = (inChars: number, outTokens: number) => {
 
 export class BudgetUsedUp extends Error {}
 
-export async function askAI(req: Omit<Prompt, 'model'>) {
+// `paid` adds up what one job's calls cost, for its row in AI Usage (U14).
+export async function askAI(req: Omit<Prompt, 'model'>, paid?: { usd: number }) {
   if (!(await budgetLeft())) throw new BudgetUsedUp();
   const res = await chat({ model: MODEL, ...req });
   const u = res.usage ?? {};
   const [i, o] = PRICE[MODEL];
-  await addSpend(((u.input_tokens ?? 0) * i + (u.output_tokens ?? 0) * o) / 1e6);
+  const usd = ((u.input_tokens ?? 0) * i + (u.output_tokens ?? 0) * o) / 1e6;
+  await addSpend(usd);
+  if (paid) paid.usd += usd;
   return res;
+}
+
+// U14: the job's row in AI Usage, once (the tally goes back to 0). A job that cost nothing gets no row; a row that can't
+// be saved never stops the job (AC-14.5).
+export async function record(paid: { usd: number }, row: Omit<Usage, 'at' | 'model' | 'usd'>) {
+  if (!paid.usd) return;
+  const usd = paid.usd;
+  paid.usd = 0;
+  try {
+    await addUsage({ ...row, at: new Date().toISOString(), model: MODEL_NAME, usd });
+  } catch (e) {
+    console.error('Saving AI usage failed', e);
+  }
 }

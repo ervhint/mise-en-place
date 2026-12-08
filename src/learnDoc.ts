@@ -1,5 +1,5 @@
 // U3: the queue worker that learns one doc with the AI. The screen put a job on the queue (readPage) and asks for it (getJob).
-import { askAI, BudgetUsedUp, estimate } from './ai';
+import { askAI, BudgetUsedUp, estimate, record } from './ai';
 import { getPageBody, ticketsIn } from './confluence';
 import { buildMatrix } from './matrix';
 import * as store from './store';
@@ -219,7 +219,7 @@ export function clean(fns: unknown, pageTickets: string[]): Learned[] {
 }
 
 // The gap questions after this doc: the gaps of this space's learned docs plus this one, never one asked before (AC-4.2).
-async function gapQuestions(spaceId: string, pageId: string, fns: Learned[], earlier: Question[]): Promise<store.NewQuestion[]> {
+async function gapQuestions(spaceId: string, pageId: string, fns: Learned[], earlier: Question[], paid: { usd: number }): Promise<store.NewQuestion[]> {
   const notReq = await store.getNotReq();
   const others = (await store.allPages()).filter((p) => p.spaceId === spaceId && p.pageId !== pageId && !notReq.includes(p.pageId) && p.state !== 'writing' && p.fns?.length);
   const matrix = buildMatrix([...others.flatMap((p) => p.fns!.map((f) => ({ ...f, id: `${p.pageId}/${f.fn}` }))), ...fns.map((f) => ({ ...f, id: `${pageId}/${f.fn}` }))]);
@@ -240,7 +240,7 @@ Already asked: ${JSON.stringify(earlier.map((q) => q.text))}` },
     tools: [saveGapQuestions],
     tool_choice: { type: 'function', function: { name: 'save_gap_questions' } },
     max_completion_tokens: 4000,
-  });
+  }, paid);
   return list<{ table?: string; letter?: string; text?: string }>(args(res)?.questions)
     .filter((q) => text(q.text) && todo.some((g) => g.table === q.table && g.letter === q.letter))
     .map((q) => ({ text: text(q.text), table: q.table, letter: q.letter as Letter }));
@@ -258,8 +258,12 @@ export async function readCost(pageId: string) {
 
 export async function learn(pageId: string): Promise<store.Job> {
   const at = new Date().toISOString();
+  const paid = { usd: 0 };
+  let doc = { spaceId: '', title: '' };
+  const row = (what: 'read' | 'gaps', p: { usd: number }, failed?: 'ai' | 'none') => record(p, { spaceId: doc.spaceId, pageId, title: doc.title, what, failed });
   try {
     const page = await getPageBody(pageId);
+    doc = page;
     const tickets = ticketsIn(page.body);
     const memory = await projectMemory(page.spaceId, pageId);
     const { earlier, open, prompt } = await questionMemory(page.spaceId);
@@ -274,24 +278,28 @@ export async function learn(pageId: string): Promise<store.Job> {
       tools: [saveFunctions],
       tool_choice: { type: 'function', function: { name: 'save_functions' } },
       max_completion_tokens: 16000,
-    });
+    }, paid);
     const found = args(res);
     const fns = clean(found?.functions, tickets);
+    await row('read', paid, fns.length ? undefined : 'none');
     if (!fns.length) {
       // the AI's own answer, so `forge logs` shows why nothing was kept (no tool call, or rows the clean-up dropped)
       console.error('The AI found no functions', JSON.stringify(found));
       return { status: 'failed', error: 'none', at };
     }
     const questions: store.NewQuestion[] = notAskedBefore(found?.questions, earlier).map((text) => ({ text }));
+    const gapsPaid = { usd: 0 };
     try {
-      questions.push(...(await gapQuestions(page.spaceId, pageId, fns, earlier)));
+      questions.push(...(await gapQuestions(page.spaceId, pageId, fns, earlier, gapsPaid)));
     } catch (e) {
       // the reading is paid for and good: a failed gap question (or a budget that ran out between the calls) doesn't throw it away
       console.error('Asking about the gaps failed', e);
     }
+    await row('gaps', gapsPaid);
     return { status: 'done', fns, questions, answered: keepAnswered(found?.answered, open), version: page.version?.number, at };
   } catch (e) {
     if (!(e instanceof BudgetUsedUp)) console.error('Learning a doc failed', e);
+    await row('read', paid, 'ai'); // paid for, no result (no row when nothing was paid, or the row is already saved)
     return { status: 'failed', error: e instanceof BudgetUsedUp ? 'budget' : 'ai', at };
   }
 }

@@ -35,7 +35,7 @@ import ForgeReconciler, {
 import { invoke, router, view as bridgeView } from '@forge/bridge';
 import { stateText } from '../types';
 import type { AskedQuestion, FnRow, Letter, PageState, SpaceView } from '../types';
-import { AiTag, budgetLine, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken } from './ui';
+import { AiTag, budgetLine, budgetText, Buttons, card, Letters, LinkButton, Muted, page, SideMenu, StateTag, sunken, usd } from './ui';
 import { PageWindow } from './window';
 
 const narrow = xcss({ maxWidth: '320px' });
@@ -53,9 +53,10 @@ const DOCS = 'Docs in This Space';
 const QUESTIONS = 'Questions From the AI';
 const START = 'Get Started';
 const CHANGES = 'Changes to Review';
+const USAGE = 'AI Usage';
 const LEARNED = ['CRUD Matrix', 'Data Dictionary', 'Function List', 'Traceability', 'CRUD Check', 'Change Log'];
 const menuGroups = [
-  { title: 'Changes', items: [CHANGES, 'Change Log'] },
+  { title: 'Changes', items: [CHANGES, 'Change Log', USAGE] },
   { title: 'Docs', items: [DOCS, QUESTIONS] },
   { title: 'How It Knows', items: LEARNED.filter((x) => x !== 'Change Log') },
   { title: 'Try It', items: [START] },
@@ -143,7 +144,7 @@ const App = () => {
   const refresh = () =>
     invoke<SpaceView>('getSpaceView')
       .then((v) => setView(v as SpaceView))
-      .catch(() => setFailed(true));
+      .catch(() => setFailed(!view)); // a later reload that fails keeps what is on screen
   // While an edit is being checked, ask again every 3 seconds, so the row becomes the change (or Couldn't Check the Edit) by itself.
   useEffect(() => {
     if (!view?.changes.some((c) => c.state === 'review' && !c.headline)) return;
@@ -153,7 +154,13 @@ const App = () => {
   const loadDocs = () =>
     invoke<Doc[]>('listDocs')
       .then((d) => setDocs(d as Doc[]))
-      .catch(() => setDocsFailed(true));
+      .catch(() => setDocsFailed(!docs));
+  // A menu click shows the item at once and loads the latest behind it: Docs in This Space first (it finds an edit whose
+  // event never came), then the rest. So an edit made in another tab shows without reloading the page.
+  const pick = (item: string) => {
+    setMenu(item);
+    loadDocs().then(refresh);
+  };
   useEffect(() => {
     refresh();
     loadDocs();
@@ -778,8 +785,40 @@ const App = () => {
     }),
   };
 
+  // U14 AI Usage: one row per AI job in this space, and this month's totals, which add up to the top line.
+  const usageWhat = { read: 'Read the Doc', gaps: 'Wrote Gap Questions', check: 'Checked the Edit' };
+  const usageFailed = { read: "Couldn't Read This Doc", gaps: '', check: "Couldn't Check the Edit" };
+  const u = view.usage;
+  const usageTotals = <Muted>{`This space this month: ${usd(u.space)}. Other spaces on this site: ${usd(u.other)}.${u.earlier >= 0.005 ? ` Before this list started: ${usd(u.earlier)}.` : ''}`}</Muted>;
+  const usageView = (
+    <Stack space="space.200">
+      <Heading size="medium">{USAGE}</Heading>
+      {panel({
+        empty: u.rows.length === 0,
+        emptyTitle: 'No AI Use Yet',
+        emptyText: 'When the AI reads a doc or checks an edit in this space, it shows here with what it cost.',
+        intro: 'Every time the AI read or checked something in this space, and what it cost.',
+        head: ['When', 'What the AI Did', 'Doc', 'Model', 'Cost'],
+        widths: [21, 22, 25, 20, 12],
+        rows: u.rows.map((r, i) => ({
+          key: `${r.at}-${i}`,
+          cells: [
+            { key: 'When', content: <Text size="small">{new Date(r.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Text> },
+            { key: 'What the AI Did', content: <Text>{r.failed === 'none' ? 'Read the Doc: No Functions Found' : r.failed ? usageFailed[r.what] : usageWhat[r.what]}</Text> },
+            { key: 'Doc', content: r.what === 'gaps' ? <LinkButton onClick={() => pick('CRUD Check')}>CRUD Check</LinkButton> : link(`/wiki/pages/viewpage.action?pageId=${r.pageId}`, r.title) },
+            { key: 'Model', content: <Text>{r.model}</Text> },
+            { key: 'Cost', content: <Text>{usd(r.usd)}</Text> },
+          ],
+        })),
+        after: usageTotals,
+        partial: false,
+      })}
+      {u.rows.length === 0 && budget.used > 0 && usageTotals}
+    </Stack>
+  );
+
   const shownView =
-    menu === CHANGES ? changesView : menu === DOCS ? docsView : menu === QUESTIONS ? questionsView : menu === START ? getStarted : learnedView(menu, learnedBodies[menu]);
+    menu === USAGE ? usageView : menu === CHANGES ? changesView : menu === DOCS ? docsView : menu === QUESTIONS ? questionsView : menu === START ? getStarted : learnedView(menu, learnedBodies[menu]);
 
   return (
     <Box xcss={page}>
@@ -790,7 +829,10 @@ const App = () => {
             nobody linked, and tells their people on Jira. Nobody is told until you post it.
           </Text>
           <Stack space="space.075">
-            <Text>{budgetLine(budget)}</Text>
+            <Inline space="space.100" alignBlock="baseline" shouldWrap>
+              <Text>{budgetLine(budget)}</Text>
+              <LinkButton onClick={() => pick(USAGE)}>See What the AI Did</LinkButton>
+            </Inline>
             <Box xcss={narrow}>
               <ProgressBar value={Math.min(1, budget.used / budget.cap)} ariaLabel="AI budget used" />
             </Box>
@@ -804,7 +846,7 @@ const App = () => {
 
         <Inline space="space.400" alignBlock="start">
           <Box xcss={menuCol}>
-            <SideMenu groups={menuGroups} selected={menu} onSelect={setMenu} />
+            <SideMenu groups={menuGroups} selected={menu} onSelect={pick} />
           </Box>
           <Box key={menu} xcss={viewCol}>{shownView}</Box>
         </Inline>

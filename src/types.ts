@@ -149,6 +149,10 @@ export type FnRow = {
 // U13: one doc waiting for review on the app page. headline and the counts are missing until the check is done.
 export type WaitingChange = { pageId: string; title: string; state: PageState; fromVersion: number; toVersion: number; editedAt: string; headline?: string; functionCount?: number; otherDocCount?: number };
 
+// U14: one AI job (a reading, its gap questions, or a change check with both calls) and what it cost. `failed`: paid for,
+// but no result (ai) or no function found (none).
+export type Usage = { at: string; spaceId: string; pageId: string; title: string; what: 'read' | 'gaps' | 'check'; model: string; usd: number; failed?: 'ai' | 'none' };
+
 export type SpaceView = {
   changes: WaitingChange[];
   sampleLoaded: boolean;
@@ -157,4 +161,6 @@ export type SpaceView = {
   changeLog: ChangeEntry[];
   questions: AskedQuestion[];
   budget: { used: number; cap: number };
+  // This space's AI jobs, newest first, and this month's dollars: this space, other spaces, spent before the list started.
+  usage: { rows: Usage[]; space: number; other: number; earlier: number };
 };

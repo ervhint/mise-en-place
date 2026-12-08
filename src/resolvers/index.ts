@@ -295,8 +295,24 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
     changeLog,
     questions: questions.map((q) => ({ ...q, ...answers[q.id], status: answers[q.id]?.status ?? 'New' })),
     budget: await budget(),
+    usage: await usageOf(spaceId),
   };
 });
+
+// U14: this space's AI jobs, newest first; this month's totals add up to the top line (AC-14.3).
+async function usageOf(spaceId: string): Promise<SpaceView['usage']> {
+  const all = await store.allUsage();
+  const month = store.thisMonth();
+  const sum = (rows: typeof all) => rows.filter((u) => u.at.startsWith(month)).reduce((n, u) => n + u.usd, 0);
+  const space = sum(all.filter((u) => u.spaceId === spaceId));
+  const other = sum(all.filter((u) => u.spaceId !== spaceId));
+  return {
+    rows: all.filter((u) => u.spaceId === spaceId).sort((a, b) => b.at.localeCompare(a.at)),
+    space,
+    other,
+    earlier: Math.max(0, (await store.getSpend()) - space - other),
+  };
+}
 
 // Get Started step 1: the Jira projects the person can create tickets in.
 resolver.define('listJiraProjects', () => listProjects());

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Box, Button, DynamicTable, Heading, Inline, Label, Select, Spinner, Stack, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { Learned, Letter, PageView } from '../types';
-import { AiTag, budgetLine, budgetText, Buttons, Muted, Notice, tableEnd, verb, waitBox } from './ui';
+import { AiTag, budgetLine, budgetText, Buttons, Muted, Notice, tableEnd, usd, verb, waitBox } from './ui';
 
 type Step = 'ask' | 'reading' | 'learned' | 'saved' | 'budget' | 'ai' | 'none';
 const letterOptions =(['C', 'R', 'U', 'D'] as Letter[]).map((l) => ({ label: verb[l], value: l }));
@@ -62,7 +62,7 @@ export function Learn({ view, onClose }: { view: PageView; onClose: () => void }
           </Text>
           {cost && (
             <Stack space="space.050">
-              <Muted>{`Model: ${cost.model}. This reading costs about ${cost.cost < 0.01 ? 'less than $0.01' : `$${cost.cost.toFixed(2)}`}.`}</Muted>
+              <Muted>{`Model: ${cost.model}. This reading costs about ${usd(cost.cost)}.`}</Muted>
               <Muted>{budgetLine(cost)}</Muted>
             </Stack>
           )}

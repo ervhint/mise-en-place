@@ -1,7 +1,7 @@
 // The only file that reads or writes Forge storage (KVS): pages, AI jobs, AI spend, the sample, the change log and the AI's questions.
 import { kvs, WhereConditions } from '@forge/kvs';
 import type { Known } from './sampleLoad';
-import type { Answer, ChangeEntry, Draft, Found, Learned, PageState, Question } from './types';
+import type { Answer, ChangeEntry, Draft, Found, Learned, PageState, Question, Usage } from './types';
 
 export type PageRecord = {
   pageId: string;
@@ -58,6 +58,10 @@ export const getChangeLog = async (spaceId: string): Promise<ChangeEntry[]> =>
   (await byPrefix<ChangeEntry>('change:')).map((r) => r.value).filter((c) => c.spaceId === spaceId).sort((a, b) => b.at.localeCompare(a.at));
 
 // Pages the BA moved to "Not Requirement Specs", and what the BA did with each AI question (by question id).
+// U14: one AI job per key (never deleted, like the spend). The time first, so keys sort by time.
+export const addUsage = (u: Usage) => kvs.set(`usage:${u.at}:${crypto.randomUUID()}`, u);
+export const allUsage = async () => (await byPrefix<Usage>('usage:')).map((r) => r.value);
+
 export const getNotReq = async () => (await kvs.get<string[]>('notReq')) ?? [];
 export const setNotReq = (ids: string[]) => kvs.set('notReq', ids);
 
