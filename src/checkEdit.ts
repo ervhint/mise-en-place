@@ -250,7 +250,7 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page'], paid: Paid):
     ],
     tools: [saveImpact],
     tool_choice: { type: 'function', function: { name: 'save_impact' } },
-    max_completion_tokens: 8000,
+    max_completion_tokens: 16000,
   }, paid);
   type Said = { id?: string; line?: string; check?: string; howItRelates?: string };
   // usable: a line for at least one affected function (none at all means the answer was lost, 8 Dec)

@@ -287,7 +287,7 @@ Already asked: ${JSON.stringify(earlier.map((q) => q.text))}` },
     ],
     tools: [saveGapQuestions],
     tool_choice: { type: 'function', function: { name: 'save_gap_questions' } },
-    max_completion_tokens: 4000,
+    max_completion_tokens: 8000,
   }, paid);
   const found = await answerOf(res, saveGapQuestions, (a) => Array.isArray(a.questions), paid);
   return list<{ table?: string; letter?: string; text?: string }>(found.questions)

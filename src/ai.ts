@@ -38,6 +38,12 @@ export async function askAI(req: Omit<Prompt, 'model'>, paid?: Paid, model = MOD
   const usd = ((u.input_tokens ?? 0) * i + (u.output_tokens ?? 0) * o) / 1e6;
   await addSpend(usd);
   if (paid) paid.usd += usd;
+  // Each call's size and how it ended, so `forge logs` shows how close an answer came to its limit.
+  const fin = res.choices[0]?.finish_reason;
+  console.log(`AI call: ${model}, ${u.input_tokens ?? '?'} tokens in, ${u.output_tokens ?? '?'} out of ${req.max_completion_tokens ?? 'no'} max, stopped: ${fin}`);
+  // PayPal Soul's lesson (Nov 2026): an answer cut off at its token limit came back empty for the judges. A cut-off answer
+  // is never used: the job fails (Couldn't Read / Couldn't Check, Try Again) instead of saving half of it.
+  if (fin === 'max_tokens' || fin === 'length') throw new Error(`The AI's answer was cut off at ${req.max_completion_tokens} tokens`);
   return res;
 }
 
