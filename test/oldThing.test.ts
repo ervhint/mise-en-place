@@ -42,7 +42,7 @@ const changed = tool('save_change', {
   changes: [{ table: 'Order', field: 'Total', item: 'Rule', before: 'Without tax', after: 'With tax', kind: 'Changed' }],
   functions: [{ name: 'Place order', tickets: [], rows: [{ table: 'Order', field: 'Total', letters: ['C'] }] }],
 });
-const impact = (places: object[] = []) => tool('save_impact', { affected: [], maybe: [], places });
+const impact = (places: object[] = []) => tool('save_impact', { affected: [{ id: 'p1/Place order', line: 'Its total changes.', check: 'Totals.' }], maybe: [], places });
 const run = () => worker({ body: { pageId: 'p1', kind: 'change' } });
 const secondPrompt = () => JSON.stringify(vi.mocked(chat).mock.calls[1][0]);
 

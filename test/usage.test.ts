@@ -50,7 +50,7 @@ describe('AI Usage: one row per AI job (T-14.1)', () => {
     await trigger({ page: { id: 'p1' } });
     vi.mocked(chat)
       .mockResolvedValueOnce(tool('save_change', { headline: 'Totals include tax.', changes: [{ table: 'Order', field: 'Total', item: 'Rule', before: 'a', after: 'b', kind: 'Changed' }], functions: [] }))
-      .mockResolvedValueOnce(tool('save_impact', { affected: [] }, { input_tokens: 500_000, output_tokens: 0 }));
+      .mockResolvedValueOnce(tool('save_impact', { affected: [{ id: 'p1/Place order', line: 'L', check: 'C' }] }, { input_tokens: 500_000, output_tokens: 0 }));
     await worker({ body: { pageId: 'p1', kind: 'change' } });
     expect((await usage()).rows.map((r) => [r.what, r.usd, r.failed])).toEqual([['check', 8, undefined]]);
   });

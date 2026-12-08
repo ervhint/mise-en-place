@@ -151,7 +151,8 @@ export type WaitingChange = { pageId: string; title: string; state: PageState; f
 
 // U14: one AI job (a reading, its gap questions, or a change check with both calls) and what it cost. `failed`: paid for,
 // but no result (ai) or no function found (none).
-export type Usage = { at: string; spaceId: string; pageId: string; title: string; what: 'read' | 'gaps' | 'check'; model: string; usd: number; failed?: 'ai' | 'none' };
+// `tidiedBy`: a model tidied an answer the code couldn't read (its cost is in `usd`).
+export type Usage = { at: string; spaceId: string; pageId: string; title: string; what: 'read' | 'gaps' | 'check'; model: string; usd: number; failed?: 'ai' | 'none'; tidiedBy?: string };
 
 export type SpaceView = {
   changes: WaitingChange[];

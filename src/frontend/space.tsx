@@ -806,7 +806,11 @@ const App = () => {
             { key: 'When', content: <Text size="small">{new Date(r.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</Text> },
             { key: 'What the AI Did', content: <Text>{r.failed === 'none' ? 'Read the Doc: No Functions Found' : r.failed ? usageFailed[r.what] : usageWhat[r.what]}</Text> },
             { key: 'Doc', content: r.what === 'gaps' ? <LinkButton onClick={() => pick('CRUD Check')}>CRUD Check</LinkButton> : link(`/wiki/pages/viewpage.action?pageId=${r.pageId}`, r.title) },
-            { key: 'Model', content: <Text>{r.model}</Text> },
+            {
+              key: 'Model',
+              // a job whose answer another model tidied names both (its cost is in the row's total)
+              content: r.tidiedBy ? <Stack space="space.025"><Text>{r.model}</Text><Muted>{`Answer tidied by ${r.tidiedBy}`}</Muted></Stack> : <Text>{r.model}</Text>,
+            },
             { key: 'Cost', content: <Text>{usd(r.usd)}</Text> },
           ],
         })),

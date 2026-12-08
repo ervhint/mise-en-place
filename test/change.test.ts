@@ -185,17 +185,18 @@ describe('the check (T-5.1, T-5.2, T-5.3, T-5.6, T-5.8)', () => {
     expect(d.maybe.map((m) => m.id)).toEqual(['p3/Add customer']);
   });
 
-  it('an AI list that is not a list at all counts as empty: the check is kept, never thrown away', async () => {
+  it('an AI list that is not a list at all counts as empty: the check is kept, never thrown away (the affected lines are there)', async () => {
     await project();
     confluence(3);
     await trigger({ page: { id: 'p1' } });
     vi.mocked(chat)
       .mockResolvedValueOnce(change([{ table: 'Order', field: 'Total', item: 'Rule', before: 'a', after: 'b', kind: 'Changed' }, null as never]))
-      .mockResolvedValueOnce(tool('save_impact', { affected: 42, maybe: 'not a list', places: { what: 'no' } }));
+      .mockResolvedValueOnce(tool('save_impact', { affected: [{ id: 'p1/Place order', line: 'L', check: 'C' }, null], maybe: 'not a list', places: { what: 'no' } }));
     await worker({ body: { pageId: 'p1', kind: 'change' } });
     const rec = await store.getPage('p1');
     expect(rec?.state).toBe('review');
-    expect(rec?.draft?.affected.find((a) => a.id === 'p1/Place order')).toMatchObject({ line: '', check: '' });
+    expect(chat).toHaveBeenCalledTimes(2); // usable as it is: no tidying
+    expect(rec?.draft?.affected.find((a) => a.id === 'p1/Place order')).toMatchObject({ line: 'L', check: 'C' });
     expect(rec?.draft?.maybe).toEqual([]);
   });
 
@@ -205,7 +206,7 @@ describe('the check (T-5.1, T-5.2, T-5.3, T-5.6, T-5.8)', () => {
     await trigger({ page: { id: 'p1' } });
     vi.mocked(chat)
       .mockResolvedValueOnce(change([{ table: 'Order', field: 'Total', item: 'Rule', before: 'a', after: 'b', kind: 'Changed' }]))
-      .mockResolvedValueOnce(tool('save_impact', { affected: [], maybe: [{ id: 'p3/Add customer', howItRelates: 'Customers place orders.', line: 'L', check: 'C' }] }));
+      .mockResolvedValueOnce(tool('save_impact', { affected: [{ id: 'p1/Place order', line: 'Its total changes.', check: 'Totals.' }], maybe: [{ id: 'p3/Add customer', howItRelates: 'Customers place orders.', line: 'L', check: 'C' }] }));
     await worker({ body: { pageId: 'p1', kind: 'change' } });
     expect((await store.getPage('p1'))?.draft?.maybe).toEqual([
       { id: 'p3/Add customer', fn: 'Add customer', tickets: [], letters: [], data: '', uses: 'Customers place orders.', line: 'L', check: 'C' },
@@ -323,7 +324,7 @@ describe('a decided change answers open questions and raises new ones (T-9.1, AC
         answered: [{ id: 'q1', answer: 'Yes, totals include tax.' }, { id: 'q2', answer: 'Closed already' }],
         questions: ['Which tax rate applies?', 'Who signs an invoice?'],
       }))
-      .mockResolvedValueOnce(tool('save_impact', { affected: [], maybe: [] }));
+      .mockResolvedValueOnce(tool('save_impact', { affected: [{ id: 'p1/Place order', line: 'Its total changes.', check: 'Totals.' }], maybe: [] }));
     await worker({ body: { pageId: 'p1', kind: 'change' } });
     const sent = JSON.stringify(vi.mocked(chat).mock.calls[0][0]);
     expect(sent).toContain('Does the total include tax?');

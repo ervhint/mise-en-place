@@ -1,5 +1,6 @@
 // U3: the queue worker that learns one doc with the AI. The screen put a job on the queue (readPage) and asks for it (getJob).
-import { askAI, BudgetUsedUp, estimate, record } from './ai';
+import { askAI, BudgetUsedUp, estimate, record, TIDY_MODEL, TIDY_NAME } from './ai';
+import type { Paid } from './ai';
 import { getPageBody, ticketsIn } from './confluence';
 import { buildMatrix } from './matrix';
 import * as store from './store';
@@ -20,6 +21,8 @@ export const answered = {
     required: ['id', 'answer'],
   },
 };
+// Step 1 (8 Dec): every prompt asks for the form's lists as lists; the AI sometimes wrote one as text.
+export const LIST_RULE = 'Fill each list as a list, never as text.';
 export const ANSWER_RULE = 'Check the open questions too: when the doc answers one, or now does what a gap question asks about, put it in answered with its id and the answer in one sentence. Answer only from what the doc says.';
 
 // This space's questions for the AI, each sent once: the open ones (New or Waiting for the Client) with their ids, so it can
@@ -118,6 +121,7 @@ When the doc names a table but no fields, give one row for the table with an emp
 Give each function the page's Jira keys that are about it; a key can belong to several functions. Use only keys from the list given.
 Also write the questions this doc leaves open, as a business analyst would ask the client, knowing the whole project. Never ask again a question in "Open questions" or "Already asked and closed". Ask nothing when nothing is open.
 ${ANSWER_RULE}
+${LIST_RULE}
 Answer with the save_functions tool.`;
 
 // A second, small call: which gaps in the CRUD Check are worth a question.
@@ -149,6 +153,7 @@ const saveGapQuestions = {
 
 const GAP_SYSTEM = `You are the business analyst of this project. The CRUD Check lists, for each table, the letters (C create, R read, U update, D delete) that no learned function does yet.
 Docs not read yet may fill many of them, so ask only about a gap that looks like a real omission in the project so far. Asking nothing is fine. Never repeat a question in "Already asked".
+${LIST_RULE}
 Answer with the save_gap_questions tool.`;
 
 // The AI sometimes writes a list (or an object) inside its answer as text, at any depth: read it back as what it is.
@@ -168,6 +173,41 @@ const unwrap = (v: unknown): unknown => {
 // Every AI answer comes through here (readings, gap questions, both change calls).
 export const args = (res: { choices: { message: { tool_calls?: { function: { arguments: unknown } }[] } }[] }) =>
   unwrap(res.choices[0]?.message.tool_calls?.[0]?.function.arguments) as Record<string, unknown> | undefined;
+
+type AiTool = { type: 'function'; function: { name: string; description: string; parameters: Record<string, unknown> } };
+
+// Every AI answer, in steps (8 Dec, Laras): the free cleaner (`args`) first; when the answer is still not usable, Sonnet
+// tidies it: it gets only the answer and the form (no docs) and may only move the content into the form; when even that
+// isn't usable, the job stops (Couldn't Read / Couldn't Check) and the raw answer goes to the log, so the cleaner can learn it.
+export async function answerOf(res: Awaited<ReturnType<typeof askAI>>, tool: AiTool, usable: (a: Record<string, unknown>) => boolean, paid: Paid) {
+  const first = args(res) ?? {};
+  if (usable(first)) return first;
+  const name = tool.function.name;
+  const message = res.choices[0]?.message;
+  const raw = message?.tool_calls?.[0]?.function.arguments ?? message?.content;
+  const answer = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  const tidy = await askAI(
+    {
+      messages: [
+        {
+          role: 'system',
+          content: `You tidy an answer another AI gave. Put its content into the ${name} form. Copy the content as it is: never add, change or drop anything, and never write text the answer does not have. ${LIST_RULE}\nAnswer with the ${name} tool.`,
+        },
+        { role: 'user', content: `The answer to tidy:\n${answer}` },
+      ],
+      tools: [tool],
+      tool_choice: { type: 'function', function: { name } },
+      max_completion_tokens: 16000,
+    },
+    paid,
+    TIDY_MODEL,
+  );
+  paid.tidiedBy = TIDY_NAME;
+  const second = args(tidy) ?? {};
+  if (usable(second)) return second;
+  console.error("The AI's answer could not be read", name, answer?.slice(0, 20000));
+  throw new Error(`The AI's answer could not be read (${name})`);
+}
 
 // A list from the AI: its items that are something, or empty when it isn't a list at all (never a crash).
 export const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined) : []);
@@ -219,7 +259,7 @@ export function clean(fns: unknown, pageTickets: string[]): Learned[] {
 }
 
 // The gap questions after this doc: the gaps of this space's learned docs plus this one, never one asked before (AC-4.2).
-async function gapQuestions(spaceId: string, pageId: string, fns: Learned[], earlier: Question[], paid: { usd: number }): Promise<store.NewQuestion[]> {
+async function gapQuestions(spaceId: string, pageId: string, fns: Learned[], earlier: Question[], paid: Paid): Promise<store.NewQuestion[]> {
   const notReq = await store.getNotReq();
   const others = (await store.allPages()).filter((p) => p.spaceId === spaceId && p.pageId !== pageId && !notReq.includes(p.pageId) && p.state !== 'writing' && p.fns?.length);
   const matrix = buildMatrix([...others.flatMap((p) => p.fns!.map((f) => ({ ...f, id: `${p.pageId}/${f.fn}` }))), ...fns.map((f) => ({ ...f, id: `${pageId}/${f.fn}` }))]);
@@ -241,7 +281,8 @@ Already asked: ${JSON.stringify(earlier.map((q) => q.text))}` },
     tool_choice: { type: 'function', function: { name: 'save_gap_questions' } },
     max_completion_tokens: 4000,
   }, paid);
-  return list<{ table?: string; letter?: string; text?: string }>(args(res)?.questions)
+  const found = await answerOf(res, saveGapQuestions, (a) => Array.isArray(a.questions), paid);
+  return list<{ table?: string; letter?: string; text?: string }>(found.questions)
     .filter((q) => text(q.text) && todo.some((g) => g.table === q.table && g.letter === q.letter))
     .map((q) => ({ text: text(q.text), table: q.table, letter: q.letter as Letter }));
 }
@@ -258,9 +299,9 @@ export async function readCost(pageId: string) {
 
 export async function learn(pageId: string): Promise<store.Job> {
   const at = new Date().toISOString();
-  const paid = { usd: 0 };
+  const paid: Paid = { usd: 0 };
   let doc = { spaceId: '', title: '' };
-  const row = (what: 'read' | 'gaps', p: { usd: number }, failed?: 'ai' | 'none') => record(p, { spaceId: doc.spaceId, pageId, title: doc.title, what, failed });
+  const row = (what: 'read' | 'gaps', p: Paid, failed?: 'ai' | 'none') => record(p, { spaceId: doc.spaceId, pageId, title: doc.title, what, failed });
   try {
     const page = await getPageBody(pageId);
     doc = page;
@@ -279,8 +320,8 @@ export async function learn(pageId: string): Promise<store.Job> {
       tool_choice: { type: 'function', function: { name: 'save_functions' } },
       max_completion_tokens: 16000,
     }, paid);
-    const found = args(res);
-    const fns = clean(found?.functions, tickets);
+    const found = await answerOf(res, saveFunctions, (a) => Array.isArray(a.functions), paid);
+    const fns = clean(found.functions, tickets);
     await row('read', paid, fns.length ? undefined : 'none');
     if (!fns.length) {
       // the AI's own answer, so `forge logs` shows why nothing was kept (no tool call, or rows the clean-up dropped)
@@ -288,7 +329,7 @@ export async function learn(pageId: string): Promise<store.Job> {
       return { status: 'failed', error: 'none', at };
     }
     const questions: store.NewQuestion[] = notAskedBefore(found?.questions, earlier).map((text) => ({ text }));
-    const gapsPaid = { usd: 0 };
+    const gapsPaid: Paid = { usd: 0 };
     try {
       questions.push(...(await gapQuestions(page.spaceId, pageId, fns, earlier, gapsPaid)));
     } catch (e) {

@@ -4,7 +4,8 @@
 import { Queue } from '@forge/events';
 import { askAI, budgetLeft, BudgetUsedUp, record } from './ai';
 import { getPageBody, ticketsIn } from './confluence';
-import { answered, ANSWER_RULE, args, clean, list, notAskedBefore, keepAnswered, LETTERS, projectMemory, questionMemory, saveFunctions, text } from './learnDoc';
+import { answered, ANSWER_RULE, answerOf, clean, LIST_RULE, list, notAskedBefore, keepAnswered, LETTERS, projectMemory, questionMemory, saveFunctions, text } from './learnDoc';
+import type { Paid } from './ai';
 import type { AiFn } from './learnDoc';
 import * as store from './store';
 import type { Affected, Detail, Draft, Learned, Place, Row } from './types';
@@ -53,6 +54,7 @@ List every change in meaning, one row per changed thing about one field, naming 
 Then give every function the doc describes in the new version, with the data each one creates (C), reads (R), updates (U) or deletes (D), as you would when learning the doc. Keep the function names learned from the ready version when it is the same function.
 ${ANSWER_RULE}
 Also write the new questions the change raises, as a business analyst would ask the client. Never ask again a question in "Open questions" or "Already asked and closed". Ask nothing when nothing new is open.
+${LIST_RULE}
 Answer with the save_change tool.`;
 
 // The second call's tool: the AI's line and check for each sure function, and its guesses.
@@ -114,6 +116,7 @@ const IMPACT_SYSTEM = `You are the business analyst of this project. A requireme
 For each of them, write what the change may mean for it and what its team should check, knowing the whole project.
 Then list, from "Other functions" only, the ones the change may still touch, with how each relates. List none when none.
 Last, read "Other docs" (the lines of the other docs of the affected functions that name the changed data) and list every place that still says what the change replaced, with a suggested fix. List none when none.
+${LIST_RULE}
 Answer with the save_impact tool.`;
 
 const same = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -183,7 +186,7 @@ export async function startCheck(rec: store.PageRecord, edit: Draft['page']): Pr
   return next;
 }
 
-async function draftFor(rec: store.PageRecord, edit: Draft['page'], paid: { usd: number }): Promise<Draft> {
+async function draftFor(rec: store.PageRecord, edit: Draft['page'], paid: Paid): Promise<Draft> {
   const [before, after] = await Promise.all([getPageBody(rec.pageId, edit.fromVersion), getPageBody(rec.pageId, edit.toVersion)]);
   const spaceId = rec.spaceId ?? after.spaceId;
   const memory = await projectMemory(spaceId, rec.pageId);
@@ -200,7 +203,7 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page'], paid: { usd:
     tool_choice: { type: 'function', function: { name: 'save_change' } },
     max_completion_tokens: 16000,
   }, paid);
-  const found = args(res) ?? {};
+  const found = await answerOf(res, saveChange, (a) => Array.isArray(a.changes), paid);
   const details: Detail[] = list<Partial<Record<keyof Detail, string>>>(found.changes)
     .map((c) => ({ table: text(c.table), field: text(c.field), item: text(c.item), before: text(c.before), after: text(c.after), kind: c.kind as Detail['kind'] }))
     .filter((c) => c.table && KINDS.includes(c.kind));
@@ -250,7 +253,8 @@ async function draftFor(rec: store.PageRecord, edit: Draft['page'], paid: { usd:
     max_completion_tokens: 8000,
   }, paid);
   type Said = { id?: string; line?: string; check?: string; howItRelates?: string };
-  const said = args(res2) ?? {};
+  // usable: a line for at least one affected function (none at all means the answer was lost, 8 Dec)
+  const said = await answerOf(res2, saveImpact, (a) => !sure.length || list<Said>(a.affected).some((x) => sure.some((s) => s.id === x.id) && text(x.line)), paid);
   draft.affected = sure.map((s) => {
     const a = list<Said>(said.affected).find((x) => x.id === s.id);
     return { ...s, line: text(a?.line), check: text(a?.check) };
@@ -276,7 +280,7 @@ export async function checkEdit(pageId: string) {
   const edit = rec?.edit;
   if (!rec || !edit || rec.state !== 'review' || rec.draft) return;
   let result: Partial<store.PageRecord>;
-  const paid = { usd: 0 };
+  const paid: Paid = { usd: 0 };
   try {
     result = { draft: await draftFor(rec, edit, paid) };
   } catch (e) {

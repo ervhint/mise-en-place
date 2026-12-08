@@ -41,9 +41,10 @@ export function buildComment(opts: {
   const content = [
     bullets(lines.length > MAX ? [...lines.slice(0, MAX), `…${more(lines.length - MAX).trim()} on the page`] : lines),
     p(t('See the change on the page', { type: 'link', attrs: { href: pageUrl } }), t(` (${page.title}, version ${page.fromVersion} → ${page.toVersion})`)),
-    p(t(draft.headline)),
-    p(t('For this ticket: ', strong), t(a.line)),
-    p(t('What to check: ', strong), t(a.check)),
+    // never an empty line: Jira shows an empty text as "Unsupported text" (8 Dec)
+    ...(draft.headline ? [p(t(draft.headline))] : []),
+    ...(a.line ? [p(t('For this ticket: ', strong), t(a.line))] : []),
+    ...(a.check ? [p(t('What to check: ', strong), t(a.check))] : []),
     ...waiting.slice(0, MAX).map((q) => p(t('Waiting for the client: ', strong), t(q))),
     ...(waiting.length > MAX ? [p(t(`…${more(waiting.length - MAX).trim()} waiting for the client`))] : []),
     ...(others.length ? [p(t('Also affected: ', strong), t(otherNames))] : []),
