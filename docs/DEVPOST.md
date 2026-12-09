@@ -1,0 +1,157 @@
+# Devpost text (draft, 9 Dec)
+
+One block per Devpost field, ready to paste. Inspiration: Laras's words, 9 Dec.
+
+---
+
+## Project name
+
+Mise en Place
+
+## Elevator pitch (the short line under the name, 200 characters max)
+
+A good analyst treats requirements as the heart of the project. Mise en Place keeps them whole, so nothing lives only in someone's head.
+
+## Built with (tags)
+
+forge, ui-kit, typescript, confluence, jira, forge-llm, rovo, forge-storage, forge-queue, vitest
+
+## Category
+
+Apps for Software Teams
+
+## Bonus prize
+
+Best Agents (`rovo:agent`)
+
+---
+
+## About the project (the story, Markdown)
+
+**When one requirement doc changes, Mise en Place finds the other functions that use the same data, even in docs nobody linked, and tells their people on Jira.**
+
+### Inspiration
+
+I was a business analyst for years, and I know how it feels.
+
+On most teams, the analyst holds the project together. They write the specs, keep track of every requirement, and remember how it all fits: which feature saves a field, which one edits it, which one reads it later.
+
+So when a requirement changes, everyone comes to the analyst. Developers ask what it means for their part. Testers ask if the flow has changed. Nobody else knows where to look, and there's nobody else to ask. When the analyst is busy, a change reaches one team, and another finds out when something breaks.
+
+Maybe that analyst is you.
+
+Every analyst needs someone who remembers more than they do, while the analyst still makes the decision.
+
+### What it does
+
+**An example.** A business analyst adds one line to the *Register patient* doc: "The phone number is required." They click Update.
+
+A minute later, Mise en Place shows them:
+- **What changed:** the phone number is now required.
+- **Who it touches:** *Register patient*, *Edit patient profile*, and *Send reminder SMS*. That last one is in another doc. Nobody linked the two. It doesn't even say "phone number". It says "patient mobile".
+- **Where the old rule is still written:** the other docs that still say the phone number is optional.
+
+The analyst checks the list, adds why it changed, and clicks **Post to Jira Tickets**. Each ticket gets one short comment: what changed, what it means for this ticket, and what to check. The people working on it are @mentioned.
+
+Nobody had to remember that *Send reminder SMS* uses the phone number. The app knew.
+
+**How it knows.** Mise en Place learns your project the way an analyst would, doc by doc:
+1. **You mark a doc as ready.** The AI reads it and writes down each function, its Jira tickets, and the data it uses: what it **c**reates, **r**eads, **u**pdates or **d**eletes. You check what it learned and save it.
+2. **Each ready doc adds to one picture of the project.** Which function uses which data, under which names. Analysts call this a CRUD matrix. Mise en Place builds it from plain docs, in any layout.
+3. **When a ready doc is edited, the app notices.** The AI compares the two versions. Then the app looks up every function, in every doc, that uses the changed data, by any of its names.
+4. **You decide.** Nothing reaches Jira until the analyst reviews the change. You can remove a function, add a "maybe", write the why, or tell nobody.
+5. **The picture updates,** so the next change starts from the truth.
+
+Along the way, the AI asks questions like an analyst would: "Patient records are created and edited, but no doc says how one is deleted. Is that on purpose?"
+
+**Ask Rovo first.** A developer or tester can ask the Mise en Place agent "Does the latest change touch my function?" before they ask the analyst.
+
+**What we found when we looked around.** Many apps keep Confluence and Jira in line, but every one we read works from links someone made by hand: a doc and the tickets linked to it, or a requirement and its trace links. We read the code of seven other Codegeist 2026 entries on the same theme and searched the Atlassian Marketplace. We found no other tool that follows a change through the data into docs nobody linked.
+
+### How we built it
+
+- **Atlassian Forge**, TypeScript, **UI Kit** screens: an app page in each Confluence space, a window on each page, and a line under each page title. The screens only call the app's own resolvers.
+- **Confluence trigger** (`avi:confluence:updated:page`): an edit to a ready doc starts a change check. The app also compares versions when the doc list opens, so an edit whose event never came is still found.
+- **Forge queue:** each AI job (reading a doc, checking an edit) runs in the background for up to 5 minutes, so no screen waits on the AI.
+- **Forge LLM:** Claude Opus 5.5 reads docs and checks changes. Every doc goes to the AI as plain text, and a change check gets only the lines of other docs that name the changed data. If an answer comes back in the wrong shape, Claude Sonnet 5.5 tidies it. An answer cut off at its limit is refused, never saved half-done.
+- **Forge storage (KVS):** what the app learned, the questions, the Change Log and AI usage, each kept per space. One Confluence space is one project.
+- **Jira:** the app reads each ticket's assignees and watchers, and posts one comment per ticket with @mentions.
+- **Rovo agent** (`rovo:agent`) with one read-only action.
+- **A cost cap per site:** every AI call checks this month's spend against a Forge variable ($3 a month on each judge's site).
+- **No outside servers.** The app has no egress: your doc text goes only to Forge LLM.
+- **Tests:** Vitest, with Forge mocked, and `forge lint`.
+
+### Challenges we ran into
+
+- **The AI's answers.** Sometimes the AI wrote a list as text, or ran out of room. Every answer now goes through four steps: a clear rule in the prompt, a free cleaner, a cheaper model that only tidies, and, if all that fails, a visible "Couldn't Read" instead of half an answer.
+- **Forge's 25-second limit.** Reading a doc takes 30–60 seconds, so every AI job moved to a Forge queue, and the screen asks for the result every few seconds.
+- **Cost as a project grows.** In a 25-doc test project, reading the last doc cost about five times the first, because the AI gets the whole project picture each time. A change check now sends only the lines that matter.
+- **Installing on Jira.** Atlassian's installer sometimes says "Installation failed" for Jira on the first try. The second try works, so the setup steps say so, and Get Started tells you if Jira is missing.
+
+### Accomplishments that we're proud of
+
+- The moment it works: a change in one doc finds a function in another doc that nobody linked, under a different name.
+- In a 25-doc test project, one edit found 12 functions in 11 other docs.
+- The analyst stays in charge. Nothing reaches Jira without their review, and every AI answer is tagged as the AI's.
+- A judge can try it in a few minutes: Get Started creates the sample docs and tickets, and the whole first try costs about $0.24 of AI.
+
+### What we learned
+
+- An old analyst's tool, the CRUD matrix, is exactly what an AI needs to follow a change. The AI reads the docs; the matrix remembers.
+- Never trust that an AI answer is complete. Check its shape, and fail loudly when it's wrong.
+- Forge gives a lot for free: triggers, queues, storage, an AI, and a Rovo agent, all without a server of our own.
+
+### What's next for Mise en Place
+
+- Cheaper readings for big projects: send only the part of the project picture each doc needs.
+- Draft the fix for the other docs that still say the old thing.
+- Read specs written in Word or Excel and attached to tickets, not only Confluence pages.
+- Let the Rovo agent respect page restrictions inside a space, not only space access.
+
+---
+
+## Bonus write-up: Best Agents
+
+**Mise en Place** (`rovo:agent`, key `mise-en-place-agent`) is the analyst's helper that a developer or tester asks first, instead of messaging the analyst.
+
+- **What it answers:** "Does the latest change touch my function?", "Which functions use this field?", "What is still waiting for the client?"
+- **Where it gets its answers:** one action, **Read the Project** (`read-project`, GET, read only). It asks Confluence, as the person asking, which spaces they can see, and returns for each: the ready docs and who marked them ready, each function with its tickets and its data (with C/R/U/D letters and other names), the Change Log, and the questions waiting for the client.
+- **What it won't do:** guess. If what the app learned doesn't answer the question, it says "I don't know" and names the person who marked the doc ready. It never changes anything; the analyst does that in the app.
+- **Why it matters:** the agent is part of the product, not the product. The app learns the project and follows each change; the agent lets everyone else read that knowledge without waiting for the analyst.
+
+**Rovo is optional.** It comes with the Standard, Premium and Enterprise plans. Everything else in Mise en Place works without it.
+
+---
+
+## How it meets the Forge requirement
+
+Mise en Place is built only on Forge (`manifest.yml`), started for Codegeist 2026. Modules: `confluence:spacePage` (the app page), `confluence:contentBylineItem` (the window on each page), `trigger` (page updated), `consumer` + `function` (the AI queue), `llm` (Forge LLM), `rovo:agent` and `action` (the Rovo agent). Data stays in Forge storage. No egress.
+
+## Installation link
+
+https://developer.atlassian.com/console/install/69aa4cf1-a004-42d8-a189-364a12496433?signature=AYABeMjhAeofbegUJyBPCs5OjWYAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBBKB3gVOzk3KP4YLEGWG81AAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDEgO79FI6d3sfJgxuAIBEIA7xbt1QFZQ5Z6i9UlROiNXkAzh%2Bw9LSNmaFrakhg8iJAVE2Nhm1NxPpz8TN2Zn5Itnmg99vSeXPNn6tLsAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgGJ%2BqfTaIGyvxitdTsej%2Bp1AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMqzrFM7uw4nk7iKWXAgEQgDufFjLRWbEV1f09vh3KntRGS%2F8UG56bj2oLyEn1RKickZCNz%2B4uf%2Bo10IiQ9w%2Bv1ljvLIK55QJt8A7YaAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAWa%2BXAyAGy1URrLn3mOPBEwAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwYnHAsXcUVjxIV3P4CARCAO1KrYUiWZCtCS4nTCD3Sd3jx14X%2FdVrnY8omeL0tZ8Fs8sMtvCVc86nywpDVWXY5hFiuwiosrrNNrWleAgAAAAAMAAAQAAAAAAAAAAAAAAAAABCokd2ubm71TcsvxIh7Vu3%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADK6MLl1ZwvQNF4Vzy9Ly%2BAivVy5CPY0KxI2gdd%2FPpoJuNTmuPgyU1%2BPpuIm1Qb2uVwGV%2BXt4kFx3WYIqUrkMg0JFkY%3D&product=confluence&product=jira
+
+## Setup instructions for judges
+
+**You need:** an Atlassian Cloud site with **Confluence and Jira**.
+
+1. **Install** with the installation link above. Pick your site.
+   - If the install screen says **"Installation failed"** for Jira, click **Install** again. Confluence stays installed. The second try installs Jira.
+   - The app asks to **manage Jira settings** only to create the sample's own Jira space. Only a Jira admin can do that; if you're not one, Get Started lets you pick an existing Jira space.
+2. **In Confluence, create a new space** for the sample. **Use one Confluence space per project.**
+3. **In that space, open Space apps → Mise en Place → Get Started.** Five steps:
+   1. Load the sample docs (five short docs about a clinic booking system, and one Jira ticket per doc).
+   2. Mark the sample docs as ready. The AI reads each one (30–60 seconds each).
+   3. Edit a ready doc: add one line at the end of *Register patient*, then click Update.
+   4. See the change. Look for *Send reminder SMS*, tagged **From Another Doc**. Then post to the Jira tickets.
+   5. See the comment in Jira.
+
+Get Started costs about $0.24 of AI. Each site can use up to $3 of AI a month; the top of the app page shows how much is used.
+
+**Rovo (optional):** on a site with Rovo, open Rovo chat, pick the **Mise en Place** agent, and ask "Does the latest change touch my function?"
+
+## Links
+
+- Demo video (YouTube): *to add*
+- Code: GitHub `ervhint/mise-en-place` (private; *decide: make public, or share with the judges*)
+- Privacy policy: https://gist.github.com/ervhint/38ffd31dba85873ee2352aec2703a7ce
