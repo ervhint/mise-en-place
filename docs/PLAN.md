@@ -1,6 +1,6 @@
 # PLAN: Mise en Place
 
-Codegeist 2026 entry. Name: **Mise en Place** (French kitchen phrase, "everything in its place"). Tagline and differentiator line: before submission.
+Codegeist 2026 entry. Name: **Mise en Place** (French kitchen phrase, "everything in its place"). Tagline (Laras, 9 Dec): "A good analyst treats requirements as the heart of the project. Mise en Place keeps them whole, so nothing lives only in someone's head."
 Sources: the final idea and the logic of every step are in `internal/` (not committed).
 
 ## 1. Context and golden path
@@ -68,7 +68,7 @@ Not aimed for: Atlassian MCP, Teamwork Graph, Marketplace (a listed app can't be
 7. ~~Whoever can edit the doc can mark it ready, review and post its changes.~~ Removed 20 Nov (US-22 removed): anyone who can open Mise en Place can mark ready and post.
 
 ### Open questions
-1. The tagline and the differentiator line (before submission). The name is settled: Mise en Place (§5).
+1. ~~The tagline~~ Done 9 Dec (Laras): "A good analyst treats requirements as the heart of the project. Mise en Place keeps them whole, so nothing lives only in someone's head." Words to avoid (other entries use them): drift, trace, context, memory, gaps, evidence, guard.
 2. Test early: does the page-updated event arrive for a big page? (A vendor reports events over 200 kB are dropped.)
 3. Model test: the cheaper model against the stronger one on learning the sample docs.
 4. The cap numbers for the build site and for each judge's site.
@@ -468,7 +468,7 @@ Should: US-50 → U8; US-52 → U10 (cut 2 Dec, back 4 Dec). Could: US-53 → U1
 
 | # | Question | Claude's proposal | When |
 | --- | --- | --- | --- |
-| 1 | The tagline and the differentiator line (§1 Q1) | Laras says the feeling first | before the submission (P7b) |
+| 1 | The tagline and the differentiator line (§1 Q1) | Done 9 Dec: see §1 Q1 | before the submission (P7b) |
 | 2 | Does the edit event arrive for a big page? (§1 Q2) | Test it once; the version check in Docs in This Space catches a missed edit anyway | U1 (AC-1.7) |
 | 3 | The cheaper model or the stronger one? (§1 Q3) | Both read the sample docs once; pick on quality first, then cost | U3 (AC-3.9) |
 | 4 | ~~The cap on each judge's site (§1 Q4)~~ | **Decided 21 Nov: $3 a month** on each judge's site (Laras: "let's make some room for judge"), $15 a month on the build site. It shows in the app page's top line, "AI used on this site this month: $x of $3.00" | U3 (AC-3.6) |

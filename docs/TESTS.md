@@ -140,7 +140,7 @@
 | T-P7.4 | all | review | `/code-review` and `spec-review` | findings fixed or listed | ✅ | 9 Dec code review (high): 4 fixed, 4 listed in PROGRESS; spec-review not run |
 | T-P7.5 | N-10 | review | `/security-review`; the manifest | no outside hosts and no secrets; findings fixed or listed | ✅ | 9 Dec: payload pageId fixed (T-R.1); no outside hosts, no secrets |
 | T-P7.6 | all | e2e golden | the demo script once, as a judge would | fits a video under 5 minutes | ⏭ | |
-| T-P7.7 | US-25 | review | read the README's setup instructions | they say: "Use one Confluence space per project." | ⏭ | |
+| T-P7.7 | US-25 | review | read the README's setup instructions | they say: "Use one Confluence space per project." | ✅ 9 Dec | README.md "How to try it", step 2; Laras read the README ("it's BEST") |
 
 ## Latest run results
 
