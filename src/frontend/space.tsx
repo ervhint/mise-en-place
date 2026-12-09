@@ -50,7 +50,7 @@ const jiraPick = xcss({ width: '360px' }); // fits "New Jira Space: Mise en Plac
 const moreTop = xcss({ paddingBlockStart: 'space.300' }); // What Else to Try starts a new part of the page
 const stepNow = xcss({ padding: 'space.200', borderColor: 'color.border.selected', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'radius.medium', backgroundColor: 'color.background.selected' });
 const menuCol = xcss({ width: '200px', minWidth: '200px' });
-const viewCol = xcss({ flexGrow: 1, minWidth: '0' });
+const viewCol = xcss({ flexGrow: 1, minWidth: '0', overflowX: 'auto' });
 const closeIcon = xcss({ padding: 'space.050', borderRadius: 'radius.small', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' } });
 // UI Kit's modal body has no bottom padding; 24px matches the other windows.
 const bottomSpace = xcss({ paddingBlockEnd: 'space.300' });

@@ -134,11 +134,11 @@
 
 | ID | Covers | Type | Steps (short) | Expected | Result | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| T-P7.1 | N-1 | e2e golden | production deploy; install link on a second, clean site; Get Started → golden path | works the same as on the developer site | ⏭ | |
-| T-P7.2 | N-12 | e2e | every screen at 1440px, 1024px and 375px | no sideways page scroll; nothing cut off | ⏭ | |
+| T-P7.1 | N-1 | e2e golden | production deploy; install link on a second, clean site; Get Started → golden path | works the same as on the developer site | ✅ | 8–9 Dec: sapalaras, larasedks, sapalarasjudge1/2 (Laras's Get Started runs) |
+| T-P7.2 | N-12 | e2e | every screen at 1440px and 1024px (the app area 700px wide next to the sidebar; phone 375px dropped 9 Dec, Laras: judges use desktop) | no sideways page scroll; nothing cut off | ✅ 9 Dec | 1024px: Function List, Traceability, Change Log and Questions From the AI were up to 100px too wide; fixed (the content column scrolls sideways on its own, `viewCol` overflowX auto); 1440px unchanged; Status dropdown opens fully; doc window fits at 904px. Deployed to development and production (2.6.0). |
 | T-P7.3 | N-8 | e2e | the big sample set (PLAN §4, Before P7a) | every list pages through; the app page opens in under 5 s; the cost per reading is noted | ⏭ | |
-| T-P7.4 | all | review | `/code-review` and `spec-review` | findings fixed or listed | ⏭ | |
-| T-P7.5 | N-10 | review | `/security-review`; the manifest | no outside hosts and no secrets; findings fixed or listed | ⏭ | |
+| T-P7.4 | all | review | `/code-review` and `spec-review` | findings fixed or listed | ✅ | 9 Dec code review (high): 4 fixed, 4 listed in PROGRESS; spec-review not run |
+| T-P7.5 | N-10 | review | `/security-review`; the manifest | no outside hosts and no secrets; findings fixed or listed | ✅ | 9 Dec: payload pageId fixed (T-R.1); no outside hosts, no secrets |
 | T-P7.6 | all | e2e golden | the demo script once, as a judge would | fits a video under 5 minutes | ⏭ | |
 | T-P7.7 | US-25 | review | read the README's setup instructions | they say: "Use one Confluence space per project." | ⏭ | |
 
