@@ -133,10 +133,10 @@ describe('when the AI finds nothing or fails (T-3.5)', () => {
     expect((await store.getPage('p1'))?.state).toBe('writing');
   });
 
-  it('takes too long: a job waiting over 4 minutes counts as failed', async () => {
+  it("takes too long: a job waiting over 5.5 minutes (past the worker's 300 s) counts as failed", async () => {
     confluence();
     await call('readPage', { pageId: 'p1' });
-    await store.putJob('p1', { status: 'waiting', at: new Date(Date.now() - 5 * 60_000).toISOString() });
+    await store.putJob('p1', { status: 'waiting', at: new Date(Date.now() - 6 * 60_000).toISOString() });
     expect(await call('getJob', { pageId: 'p1' })).toMatchObject({ status: 'failed', error: 'ai' });
   });
 });

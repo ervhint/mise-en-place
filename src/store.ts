@@ -67,6 +67,7 @@ export const setNotReq = (ids: string[]) => kvs.set('notReq', ids);
 
 // U4: one key per question and one per answer (N-9), so a project can hold 1,000 of each.
 export const putQuestion = (q: Question) => kvs.set(`question:${q.id}`, q);
+export const getQuestion = (id: string) => kvs.get<Question>(`question:${id}`);
 export const allQuestions = async () => (await byPrefix<Question>('question:')).map((r) => r.value);
 export const getAnswers = async () => Object.fromEntries((await byPrefix<Answer>('answer:')).map((r) => [r.key.slice('answer:'.length), r.value]));
 export const getAnswer = (id: string) => kvs.get<Answer>(`answer:${id}`);

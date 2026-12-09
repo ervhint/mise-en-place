@@ -18,12 +18,24 @@ import type { Draft, FnRow, Learned, PageState, PageView, Person, SpaceView } fr
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const POST_MS = 15_000; // stop starting new comments after this, so the call ends before Forge's 25 s limit
-const TOO_LONG = 4 * 60_000; // a learn job or change check still waiting after this has failed (a job must end within 3 minutes, N-2)
+// A learn job or change check still waiting after this has failed. Longer than the worker's 300 s limit (manifest), so a slow
+// but good AI answer is never thrown away while the worker can still finish it (code review, 9 Dec).
+const TOO_LONG = 5.5 * 60_000;
 
 type Ctx = { extension?: { content?: { id?: string | number } } };
 const contentId = (context: Ctx) => String(context.extension?.content?.id ?? '');
-// The page a window works on: the one it names (from the app page), else the page it's on.
-const pageOf = (payload: unknown, context: Ctx) => (payload as { pageId?: string } | undefined)?.pageId || contentId(context);
+// The page a window works on: the page it is opened on (Forge says which, so it is trusted), or the one the app page names.
+// A named page is checked as the person (security review, 9 Dec): they must be able to open it in Confluence, and it must be
+// in the space the app page is in. Without this, anyone could have the app read (as the app) or change a page they can't see.
+async function pageOf(payload: unknown, context: Ctx) {
+  const named = (payload as { pageId?: string } | undefined)?.pageId;
+  const here = contentId(context);
+  if (!named || named === here) return here;
+  const info = await getPageInfo(named);
+  const space = spaceOf(context);
+  if (!info || (space && info.spaceId !== space)) throw new Error('Not allowed: this page is not in this space, or you cannot open it');
+  return named;
+}
 
 // Records saved before U3 hold the prototype's made-up functions (no `fns`): they count as not learned yet.
 const isLearned = (p: store.PageRecord) => p.state !== 'writing' && !!p.fns?.length;
@@ -58,7 +70,7 @@ async function endStuckCheck(rec: store.PageRecord): Promise<store.PageRecord> {
 }
 
 resolver.define('getPageView', async ({ payload, context }): Promise<PageView> => {
-  let rec = await endStuckCheck(await ensurePage(pageOf(payload, context)));
+  let rec = await endStuckCheck(await ensurePage(await pageOf(payload, context)));
   // The people to tell come from Jira each time the window opens (never stored, so they are never stale), and the reviewer is whoever opened it.
   if (rec.draft) {
     const d = rec.draft;
@@ -75,7 +87,7 @@ async function titlesOf(spaceId = '') {
 
 // Yes, Read It: the AI reads the page on the queue (Forge's 25 s limit); the window asks getJob every few seconds.
 resolver.define('readPage', async ({ payload, context }) => {
-  const rec = await ensurePage(pageOf(payload, context));
+  const rec = await ensurePage(await pageOf(payload, context));
   if (!(await budgetLeft())) return { error: 'budget' };
   await store.putJob(rec.pageId, { status: 'waiting', at: new Date().toISOString() });
   await aiJobs.push({ body: { pageId: rec.pageId } });
@@ -83,17 +95,17 @@ resolver.define('readPage', async ({ payload, context }) => {
 });
 
 // Is This Doc Ready?: the model, about what the reading costs, and this month's budget.
-resolver.define('readCost', async ({ payload, context }) => ({ model: MODEL_NAME, cost: await readCost(pageOf(payload, context)), ...(await budget()) }));
+resolver.define('readCost', async ({ payload, context }) => ({ model: MODEL_NAME, cost: await readCost(await pageOf(payload, context)), ...(await budget()) }));
 
 resolver.define('getJob', async ({ payload, context }) => {
-  const job = await store.getJob(pageOf(payload, context));
+  const job = await store.getJob(await pageOf(payload, context));
   if (job?.status === 'waiting' && Date.now() - Date.parse(job.at) > TOO_LONG) return { ...job, status: 'failed', error: 'ai' };
   return job ?? null;
 });
 
 // Save What Was Learned: exactly what the BA kept, with the version the AI read, the BA's real name and the date.
 resolver.define('saveLearned', async ({ payload, context }) => {
-  const rec = await ensurePage(pageOf(payload, context));
+  const rec = await ensurePage(await pageOf(payload, context));
   const job = await store.getJob(rec.pageId);
   const readyVersion = job?.version ?? (await getPageInfo(rec.pageId))?.version?.number;
   const readyBy = await userName((context as { accountId?: string }).accountId);
@@ -161,7 +173,7 @@ const logEntry = (rec: store.PageRecord, who: string, outcome: 'Posted' | 'Nobod
 // `told` are the function ids the BA left in the list (AC-6.9); `mentions` the people ticked.
 resolver.define('postDraft', async ({ payload, context }) => {
   const { keys, told, mentions, all, why, pageUrl } = payload as { keys: string[]; told: string[]; mentions: Person[]; all: string[]; why: string; pageUrl: string };
-  const rec = await ensurePage(pageOf(payload, context));
+  const rec = await ensurePage(await pageOf(payload, context));
   const d = rec.draft;
   if (!d) return { posted: [], failed: keys };
   const who = await userName((context as { accountId?: string }).accountId);
@@ -206,7 +218,7 @@ resolver.define('postDraft', async ({ payload, context }) => {
 
 resolver.define('closeDraft', async ({ payload, context }) => {
   const { outcome } = payload as { outcome: 'closed' | 'waiting' };
-  const rec = await ensurePage(pageOf(payload, context));
+  const rec = await ensurePage(await pageOf(payload, context));
   if (outcome === 'closed' && rec.draft) {
     const who = await userName((context as { accountId?: string }).accountId);
     await decide(rec, who, 'Nobody Told', [], '');
@@ -216,14 +228,14 @@ resolver.define('closeDraft', async ({ payload, context }) => {
 
 // Try Again on Couldn't Check the Edit: the same edit goes back on the queue (or is held, when the budget is used up).
 resolver.define('retryCheck', async ({ payload, context }) => {
-  const rec = await ensurePage(pageOf(payload, context));
+  const rec = await ensurePage(await pageOf(payload, context));
   if (!rec.edit) return { ok: false };
   return { ok: (await startCheck(rec, rec.edit)).state === 'review' };
 });
 
 // ---- The app page ----
 
-const spaceOf = (context: { extension?: unknown }) => String((context.extension as { space?: { id?: string | number } }).space?.id ?? '');
+const spaceOf = (context: { extension?: unknown }) => String((context.extension as { space?: { id?: string | number } } | undefined)?.space?.id ?? '');
 
 // Docs in This Space: every current page in the space (all of them: follows Confluence's `next` link), with the app's state for it.
 // A ready page whose newest version is past the ready one is an edit whose event never came (N-5): it is noticed here.
@@ -278,7 +290,7 @@ resolver.define('getSpaceView', async ({ context }): Promise<SpaceView> => {
     owner: f ? (p.readyBy ?? null) : null,
     readyVersion: f ? (p.readyVersion ?? null) : null,
     people: (f?.tickets ?? []).flatMap((t) => (assignee[t] ? [`${assignee[t]} (Assignee)`] : [])),
-    changes: changeLog.filter((c) => c.outcome === 'Posted' && c.title === p.title).length,
+    changes: changeLog.filter((c) => c.outcome === 'Posted' && c.pageId === p.pageId).length, // by page: a renamed doc keeps its count
   });
   const functions = pages.flatMap((p) => (isLearned(p) ? p.fns!.map((f) => row(p, f)) : [row(p)]));
   const matrix = buildMatrix(learned);
@@ -361,16 +373,18 @@ resolver.define('sawComment', async ({ context }) => {
 });
 
 // Docs in This Space: move a page to "Not Requirement Specs", or back.
-resolver.define('setNotReq', async ({ payload }) => {
-  const { pageId, on } = payload as { pageId: string; on: boolean };
+resolver.define('setNotReq', async ({ payload, context }) => {
+  const { on } = payload as { pageId: string; on: boolean };
+  const pageId = await pageOf(payload, context);
   const ids = (await store.getNotReq()).filter((id) => id !== pageId);
   await store.setNotReq(on ? [...ids, pageId] : ids);
   return { ok: true };
 });
 
 // Questions From the AI: a question moves New → Waiting for the Client (or To Write in the Doc) → Closed, or New → Closed; Move Back makes it New again.
-resolver.define('answerQuestion', async ({ payload }) => {
+resolver.define('answerQuestion', async ({ payload, context }) => {
   const { id, action, answer } = payload as { id: string; action: string; answer?: string };
+  if ((await store.getQuestion(id))?.spaceId !== spaceOf(context)) return { ok: false }; // only this space's questions (security review, 9 Dec)
   const now = new Date().toISOString();
   if (action === 'Move Back') await store.deleteAnswer(id);
   else if (action === 'Ask the Client') await store.putAnswer(id, { status: 'Waiting', askedAt: now });

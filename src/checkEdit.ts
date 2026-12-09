@@ -293,5 +293,14 @@ export async function checkEdit(pageId: string) {
   const now = await store.getPage(pageId);
   if (now?.state !== 'review' || now.edit?.toVersion !== edit.toVersion || now.draft) return;
   if (result.draft && now.posted) result.draft.posted = now.posted;
-  await store.putPage({ ...now, ...result });
+  // The functions are stored once: a draft whose functions are the ready ones keeps none (nextReady falls back to the ready
+  // ones), so a big doc's record stays under Forge storage's size limit (code review, 9 Dec).
+  if (result.draft && JSON.stringify(result.draft.fns) === JSON.stringify(now.fns)) result.draft.fns = [];
+  try {
+    await store.putPage({ ...now, ...result });
+  } catch (e) {
+    // e.g. the record is still too big to store: Couldn't Check the Edit now, with the reason in the logs, not a silent wait
+    console.error('Saving the checked edit failed', e);
+    await store.putPage({ ...now, state: 'failed' });
+  }
 }

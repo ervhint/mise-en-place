@@ -159,6 +159,36 @@ describe('the check (T-5.1, T-5.2, T-5.3, T-5.6, T-5.8)', () => {
     expect(chat).toHaveBeenCalledTimes(1);
   });
 
+  // Code review, 9 Dec: a big doc's record must stay under Forge storage's size limit, and a save that fails must not hang.
+  it('functions the edit left as they were are stored once, and still become the ready ones after the decision', async () => {
+    await project();
+    const same = fn('Place order', [{ entity: 'Order', field: 'Total', letters: ['C'] }]); // no tickets: the page links none
+    await store.putPage({ ...(await store.getPage('p1'))!, fns: [same] });
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat).mockResolvedValueOnce(change([], [{ name: 'Place order', tickets: [], rows: [{ table: 'Order', field: 'Total', letters: ['C'] }] }]));
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    expect((await store.getPage('p1'))?.draft?.fns).toEqual([]);
+    await call('closeDraft', { pageId: 'p1', outcome: 'closed' });
+    expect((await store.getPage('p1'))?.fns).toEqual([same]);
+  });
+
+  it("a checked edit that can't be saved becomes Couldn't Check the Edit, not a silent wait", async () => {
+    await project();
+    confluence(3);
+    await trigger({ page: { id: 'p1' } });
+    vi.mocked(chat).mockResolvedValueOnce(change([]));
+    const { kvs } = await import('@forge/kvs');
+    const set = kvs.set.bind(kvs);
+    const spy = vi.spyOn(kvs, 'set').mockImplementation((async (key: string, value: unknown) => {
+      if ((value as { draft?: unknown })?.draft) throw new Error('Value too large');
+      return set(key, value as never);
+    }) as never);
+    await worker({ body: { pageId: 'p1', kind: 'change' } });
+    spy.mockRestore();
+    expect((await store.getPage('p1'))?.state).toBe('failed');
+  });
+
   it('the AI writes its lists as text, at any depth: the check reads them the same (8 Dec bug)', async () => {
     await project();
     confluence(3);
@@ -228,13 +258,13 @@ describe('when the check fails or the budget is used up (T-5.4)', () => {
     expect(push).toHaveBeenCalledWith({ body: { pageId: 'p1', kind: 'change' } });
   });
 
-  it("a check that never ends: after 4 minutes the app page shows it as Couldn't Check the Edit too", async () => {
+  it("a check that never ends: after 5.5 minutes (past the worker's 300 s) the app page shows it as Couldn't Check the Edit too", async () => {
     await project();
     confluence(3);
     await trigger({ page: { id: 'p1' } });
     const changes = async () => ((await call('getSpaceView', {})) as { changes: { pageId: string; state: string }[] }).changes;
     expect(await changes()).toMatchObject([{ pageId: 'p1', state: 'review' }]); // still checking
-    await store.putPage({ ...(await store.getPage('p1'))!, checkAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+    await store.putPage({ ...(await store.getPage('p1'))!, checkAt: new Date(Date.now() - 6 * 60_000).toISOString() });
     expect(await changes()).toMatchObject([{ pageId: 'p1', state: 'failed' }]);
     expect((await store.getPage('p1'))?.state).toBe('failed');
   });

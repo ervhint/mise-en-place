@@ -35,7 +35,7 @@ const call = (functionKey: string, payload: object = {}) =>
 describe('the screens get the new fields (T-13.5, T-13.6)', () => {
   it('getSpaceView lists only the waiting docs of its own space; getPageView names the docs the functions come from', async () => {
     vi.mocked(api.asUser().requestJira).mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as never);
-    vi.mocked(api.asUser().requestConfluence).mockResolvedValue({ ok: true, status: 200, json: async () => ({ results: [] }) } as never);
+    vi.mocked(api.asUser().requestConfluence).mockImplementation(async (url) => ({ ok: true, status: 200, json: async () => ((url as { value: string }).value === '/wiki/api/v2/pages/a' ? { title: 'Order doc', spaceId: 's1' } : { results: [] }) }) as never);
     await store.putPage({ ...done('a', ['a/x', 'b/y']), spaceId: 's1', title: 'Order doc', fns: [{ fn: 'x', tickets: [], rows: [] }] });
     await store.putPage({ ...done('z', ['z/x']), spaceId: 's2' });
     await store.putPage(rec('b', { spaceId: 's1', title: 'Stock doc', fns: [{ fn: 'y', tickets: [], rows: [] }] }));
