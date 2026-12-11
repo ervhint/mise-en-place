@@ -91,3 +91,8 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/69aa4cf1-a004-42d8-a189-364a12496433
+  compatibility:
+    confluence:
+      required: true
+    jira:
+      required: false

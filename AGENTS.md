@@ -53,6 +53,7 @@ Deadline: Wed 23 Dec 2026, 03:00 WIB (Tue 22 Dec, 12:00 PST). Aim to submit Mon 
 - Lint: `forge lint`.
 - Deploy: `forge deploy --non-interactive -e development`.
 - Install (done once): `forge install --non-interactive --site one-atlas-omwr.atlassian.net --product confluence -e development`. The first try failed with an unexpected error; the second worked.
+- **One install for both products (11 Dec):** `manifest.yml` has `app.compatibility` (Confluence required, Jira optional), so Confluence and Jira share one installation and one storage; before, the Rovo agent in Jira read an empty Jira-only storage. Forge allows only one required product, so Jira is an unticked box on the install screen. Add Jira to an install: `forge install --non-interactive --site <site> --product jira -e <env>` (joins it, data kept). Uninstall Jira first, then Confluence. Development, staging and production are all moved.
 - Forge's own AI guidance from the template (UI Kit component list, no `<div>`, `DynamicTable` not `Table`): `internal/forge-template-AGENTS.md`.
 
 ## Architecture (U0, 21 Nov 2026)
@@ -78,6 +79,7 @@ What each unit builds into. "Now" is in the code; the rest is planned, with the 
 - Cheaper AI calls (8 Dec): every doc goes to the AI as plain text (`docText` in `src/confluence.ts`: one line per heading, paragraph, list item and table row, cells split by " | "); a change check gets only the questions about the doc's data (`questionMemory(spaceId, about)`: its own, those of docs that use one of its tables, and the CRUD Check questions about its tables); a reading still gets them all (AC-9.3).
 - `src/ai.ts` (U14): `askAI(req, paid)` adds each call's cost to the job's tally; `record` saves one `usage:` row per job (a reading, its gap questions, a change check with both calls), never stopping the job.
 - `src/frontend/*.tsx`: UI Kit screens (Shared components below). The app page (space.tsx) loads the latest on every menu click (`pick`), and asks again every 3 s while a row says Checking the Edit…; `endStuckCheck` (resolvers) turns a check older than 5.5 minutes (past the worker's 300 s, review 9 Dec) into Couldn't Check the Edit on both the app page and the window.
+- No Jira (11 Dec): when `listJiraProjects` fails on page open, the app page shows only "Add Jira to Use Mise en Place" with the install link (`INSTALL` in space.tsx), no menu.
 
 **Storage keys** (Forge KVS, one key per record, docs/PLAN.md §3). Every record except `spend:` carries its `spaceId` (one space is one project, US-25).
 

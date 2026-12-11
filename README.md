@@ -2,9 +2,7 @@
 
 # Mise en Place
 
-**A good analyst treats requirements as the heart of the project. Mise en Place keeps them whole, so nothing lives only in someone's head.**
-
-When one requirement doc changes, Mise en Place finds the other functions that use the same data, even in docs nobody linked, and tells their people on Jira.
+**Requirements are the heart of the project. Usually, one person holds them together. But what if that person is busy? Mise en Place is like a second analyst who knows the project, so nothing lives only in someone's head.**
 
 An Atlassian Forge app for Confluence and Jira. Built for Codegeist 2026 (Apps for Software Teams).
 
@@ -67,14 +65,15 @@ Open any Confluence space, then **Space apps → Mise en Place**.
 
 On each Confluence page, a small line under the title shows its state ("Mise en Place: Ready") and opens the same window.
 
-**Ask Rovo.** Mise en Place also comes with a Rovo agent. A developer or tester can ask it "Which functions use the phone number?" or "Does the latest change touch my function?" before they ask the analyst. It answers only from what the app learned, the Change Log and the open questions.
+**Ask Rovo.** Mise en Place also comes with a Rovo agent. Anyone on the team, a developer, a tester or a project manager, can ask it "Which functions use the phone number?" or "Does the latest change touch my function?" before they ask the analyst. It answers only from what the app learned, the Change Log and the open questions.
 
 ## How to try it
 
 **You need:** an Atlassian Cloud site with **Confluence and Jira**.
 
-1. **Install** Mise en Place with [the install link](#mise-en-place). Pick your site.
-   - If the install screen says **"Installation failed"** for Jira, click **Install** again. Confluence stays installed. The second try installs Jira. (This comes from Atlassian's installer, and it happens only sometimes.)
+1. **Install** Mise en Place with [the install link](#mise-en-place). Pick your site, **tick Jira**, and click **Install**. Mise en Place needs both Confluence and Jira.
+   - If you miss the Jira box, the app page says so and links back to the install link.
+   - If the install screen says **"Installation failed"**, click **Install** again. (This comes from Atlassian's installer, and it happens only sometimes.)
 2. **In Confluence, create a new space** for the sample. **Use one Confluence space per project.** Everything Mise en Place learns belongs to its space, so another project never gets mixed in.
 3. **In that space, open Space apps → Mise en Place, then go to Get Started.** It walks you through five steps:
    1. **Load the sample docs.** Five short docs about a clinic booking system, and a Jira space with one ticket per doc.

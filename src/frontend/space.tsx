@@ -121,6 +121,9 @@ const AnswerForm = ({ busy, onCancel, onSave }: { busy: boolean; onCancel: () =>
   );
 };
 
+// The production install link (README, Devpost); never regenerate it, that turns this one off.
+const INSTALL = 'https://developer.atlassian.com/console/install/69aa4cf1-a004-42d8-a189-364a12496433?signature=AYABeMjhAeofbegUJyBPCs5OjWYAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBBKB3gVOzk3KP4YLEGWG81AAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDEgO79FI6d3sfJgxuAIBEIA7xbt1QFZQ5Z6i9UlROiNXkAzh%2Bw9LSNmaFrakhg8iJAVE2Nhm1NxPpz8TN2Zn5Itnmg99vSeXPNn6tLsAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgGJ%2BqfTaIGyvxitdTsej%2Bp1AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMqzrFM7uw4nk7iKWXAgEQgDufFjLRWbEV1f09vh3KntRGS%2F8UG56bj2oLyEn1RKickZCNz%2B4uf%2Bo10IiQ9w%2Bv1ljvLIK55QJt8A7YaAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAWa%2BXAyAGy1URrLn3mOPBEwAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwYnHAsXcUVjxIV3P4CARCAO1KrYUiWZCtCS4nTCD3Sd3jx14X%2FdVrnY8omeL0tZ8Fs8sMtvCVc86nywpDVWXY5hFiuwiosrrNNrWleAgAAAAAMAAAQAAAAAAAAAAAAAAAAABCokd2ubm71TcsvxIh7Vu3%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADK6MLl1ZwvQNF4Vzy9Ly%2BAivVy5CPY0KxI2gdd%2FPpoJuNTmuPgyU1%2BPpuIm1Qb2uVwGV%2BXt4kFx3WYIqUrkMg0JFkY%3D&product=confluence&product=jira';
+
 const App = () => {
   const ctx = useProductContext();
   const site = ctx?.siteUrl ?? '';
@@ -498,11 +501,6 @@ const App = () => {
           <Button appearance="primary" isDisabled={!jira || loading || projectsFailed} onClick={loadSample}>Load Sample Data</Button>
           {loading && <Spinner label="Loading the sample data" />}
         </Inline>
-        {projectsFailed && (
-          <SectionMessage appearance="warning">
-            <Text>Mise en Place isn't installed on Jira yet. Open the install link again and click <Strong>Install</Strong>: it adds Jira. Then reload this page.</Text>
-          </SectionMessage>
-        )}
         {noNewSpace && <Text size="small" color="color.text.danger">Couldn't create the Jira space. Pick one instead.</Text>}
         {noNewSpace && projects?.length === 0 && <Text size="small" color="color.text.subtle">No Jira space found where you can create tickets.</Text>}
         {/* ponytail: every space has a home page, so more than one page that isn't the sample's means the person's own pages */}
@@ -965,8 +963,8 @@ const App = () => {
       <Stack space="space.400">
         <Stack space="space.150">
           <Text>
-            When one requirement doc changes, Mise en Place finds the other functions that use the same data, even in docs
-            nobody linked, and tells their people on Jira. Nobody is told until you post it.
+            Mise en Place learns your requirement docs. When one changes, it finds every function the change touches and, once
+            you check it, tells their people on Jira. Nothing lives only in someone's head.
           </Text>
           <Stack space="space.075">
             <Inline space="space.100" alignBlock="baseline" shouldWrap>
@@ -984,12 +982,19 @@ const App = () => {
           )}
         </Stack>
 
-        <Inline space="space.400" alignBlock="start">
-          <Box xcss={menuCol}>
-            <SideMenu groups={menuGroups} selected={menu} onSelect={pick} />
-          </Box>
-          <Box key={menu} xcss={viewCol}>{shownView}</Box>
-        </Inline>
+        {/* Jira is optional on the install screen (Forge allows one required app), and the app can't work without it. */}
+        {projectsFailed ? (
+          <SectionMessage appearance="warning" title="Add Jira to Use Mise en Place">
+            <Text>Mise en Place can't work without Jira. Open the <Link href={INSTALL} openNewTab>install link</Link> again, tick <Strong>Jira</Strong>, and click <Strong>Install</Strong>. Then reload this page.</Text>
+          </SectionMessage>
+        ) : (
+          <Inline space="space.400" alignBlock="start">
+            <Box xcss={menuCol}>
+              <SideMenu groups={menuGroups} selected={menu} onSelect={pick} />
+            </Box>
+            <Box key={menu} xcss={viewCol}>{shownView}</Box>
+          </Inline>
+        )}
       </Stack>
 
       <ModalTransition>

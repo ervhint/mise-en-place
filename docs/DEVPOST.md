@@ -64,7 +64,7 @@ Nobody had to remember that *Send reminder SMS* uses the phone number. The app k
 
 Along the way, the AI asks questions like an analyst would: "Patient records are created and edited, but no doc says how one is deleted. Is that on purpose?"
 
-**Ask Rovo first.** A developer or tester can ask the Mise en Place agent "Does the latest change touch my function?" before they ask the analyst.
+**Ask Rovo first.** Anyone on the team can ask the Mise en Place agent "Does the latest change touch my function?" before they ask the analyst.
 
 **What we found when we looked around.** Many apps keep Confluence and Jira in line, but every one we read works from links someone made by hand: a doc and the tickets linked to it, or a requirement and its trace links. We read the code of seven other Codegeist 2026 entries on the same theme and searched the Atlassian Marketplace. We found no other tool that follows a change through the data into docs nobody linked.
 
@@ -86,7 +86,7 @@ Along the way, the AI asks questions like an analyst would: "Patient records are
 - **The AI's answers.** Sometimes the AI wrote a list as text, or ran out of room. Every answer now goes through four steps: a clear rule in the prompt, a free cleaner, a cheaper model that only tidies, and, if all that fails, a visible "Couldn't Read" instead of half an answer.
 - **Forge's 25-second limit.** Reading a doc takes 30–60 seconds, so every AI job moved to a Forge queue, and the screen asks for the result every few seconds.
 - **Cost as a project grows.** In a 25-doc test project, reading the last doc cost about five times the first, because the AI gets the whole project picture each time. A change check now sends only the lines that matter.
-- **Installing on Jira.** Atlassian's installer sometimes says "Installation failed" for Jira on the first try. The second try works, so the setup steps say so, and Get Started tells you if Jira is missing.
+- **One install for Confluence and Jira.** At first they were two installs with separate storage, so the Rovo agent in Jira couldn't see what the app learned. Now they share one install. Forge lets only one product be required, so Jira is a box to tick, and the app page says so if it's missed.
 
 ### Accomplishments that we're proud of
 
@@ -112,7 +112,7 @@ Along the way, the AI asks questions like an analyst would: "Patient records are
 
 ## Bonus write-up: Best Agents
 
-**Mise en Place** (`rovo:agent`, key `mise-en-place-agent`) is the analyst's helper that a developer or tester asks first, instead of messaging the analyst.
+**Mise en Place** (`rovo:agent`, key `mise-en-place-agent`) is the analyst's helper that anyone on the team asks first, instead of messaging the analyst.
 
 - **What it answers:** "Does the latest change touch my function?", "Which functions use this field?", "What is still waiting for the client?"
 - **Where it gets its answers:** one action, **Read the Project** (`read-project`, GET, read only). It asks Confluence, as the person asking, which spaces they can see, and returns for each: the ready docs and who marked them ready, each function with its tickets and its data (with C/R/U/D letters and other names), the Change Log, and the questions waiting for the client.
@@ -135,8 +135,9 @@ https://developer.atlassian.com/console/install/69aa4cf1-a004-42d8-a189-364a1249
 
 **You need:** an Atlassian Cloud site with **Confluence and Jira**.
 
-1. **Install** with the installation link above. Pick your site.
-   - If the install screen says **"Installation failed"** for Jira, click **Install** again. Confluence stays installed. The second try installs Jira.
+1. **Install** with the installation link above. Pick your site, **tick Jira**, and click **Install**. Mise en Place needs both Confluence and Jira.
+   - If you miss the Jira box, the app page says so and links back to the install link.
+   - If the install screen says **"Installation failed"**, click **Install** again.
    - The app asks to **manage Jira settings** only to create the sample's own Jira space. Only a Jira admin can do that; if you're not one, Get Started lets you pick an existing Jira space.
 2. **In Confluence, create a new space** for the sample. **Use one Confluence space per project.**
 3. **In that space, open Space apps → Mise en Place → Get Started.** Five steps:
@@ -148,7 +149,7 @@ https://developer.atlassian.com/console/install/69aa4cf1-a004-42d8-a189-364a1249
 
 Get Started costs about $0.24 of AI. Each site can use up to $3 of AI a month; the top of the app page shows how much is used.
 
-**Rovo (optional):** on a site with Rovo, open Rovo chat, pick the **Mise en Place** agent, and ask "Does the latest change touch my function?"
+**Rovo (optional):** on a site with Rovo, open Rovo chat in Confluence or Jira, pick the **Mise en Place** agent, and ask "Does the latest change touch my function?"
 
 ## Links
 
