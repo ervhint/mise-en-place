@@ -153,6 +153,6 @@ Get Started costs about $0.24 of AI. Each site can use up to $3 of AI a month; t
 
 ## Links
 
-- Demo video (YouTube): *to add*
+- Demo video (YouTube): https://youtu.be/qB-0xY6RX18
 - Code: GitHub `ervhint/mise-en-place` (private; *decide: make public, or share with the judges*)
 - Privacy policy: https://gist.github.com/ervhint/38ffd31dba85873ee2352aec2703a7ce
