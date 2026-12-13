@@ -1,6 +1,6 @@
 # PROGRESS
 Hackathon: Codegeist 2026 · App: Mise en Place · Deadline: 2026-12-23 03:00 WIB (aim 2026-12-21) · Track: web2 (Atlassian Forge)
-Phase: **P7 Ship: app, README, Devpost text, demo video (on YouTube) and the fresh-site test are done (12 Dec). Left: the Devpost form (Mon 21 Dec), then make the GitHub repo public (very last).** Code frozen since 11 Dec (only .md changes). Last commit 5d6bd8c (12 Dec, pushed) · Next: see "Next action", block 12 Dec, evening
+Phase: **P7 Ship: SUBMITTED on Devpost 13 Dec (confirmation received). Left: make the GitHub repo public before 23 Dec 03:00 WIB; then keep the app running through judging (3 Feb 2027).** Code frozen since 11 Dec (only .md changes). · Next: see "Next action", block 13 Dec
 Golden path: docs/PLAN.md §1 (clinic example, agreed 2026-11-19) · Example project: docs/EXAMPLE-PROJECT.md · App: Forge development on the developer site (no localhost)
 Accounts: developer site one-atlas-omwr (expires 2027-02-12) · Developer Space `mise-en-place` (payment method added 21 Nov) · Forge app ID 69aa4cf1-a004-42d8-a189-364a12496433, development version 3.87.0 (2 Dec) · GitHub `ervhint/mise-en-place` (private, main pushed 2 Dec: 674b041) · Devpost: joined · YouTube: Laras's own channel, later
 
@@ -147,6 +147,12 @@ Stuck notes: none
 - Laras should close the stuck Reddit tab in Chrome (the extension can't close it).
 
 ## Next action
+**13 Dec: submitted on Devpost (Laras got the confirmation).**
+- Paste files used (gitignored): internal/devpost-paste/ (0 full form, 1 About the project with the Best Agents write-up at its end, 3 extra questions in plain text, 4 Best Agents alone). Gallery: internal/devpost-media/ (9 HD stills from the 2880×1800 recordings). Thumbnail: internal/video/renders/devpost-thumbnail-3840x2560.png (3:2, from internal/video/thumb/thumbnail-devpost.html).
+- **Wording (Laras, 13 Dec, again):** no "linked / links / data" in any text for people; the script's words instead ("one level deeper", "second analyst who knows the project", "nothing lives only in someone's head"). About the project, README and docs/DEVPOST.md rewritten to that; the example is School Outings (Book bus, Calculate fee), as in the video.
+- "Try it out" allows 255 characters, so only the GitHub link is there; the install link is in the form's own installation-link box and inside the setup text.
+- **Left:** (1) Laras makes `ervhint/mise-en-place` public before Wed 23 Dec 03:00 WIB (gitleaks on all history: clean); (2) during judging, until 3 Feb 2027: no deploys, no uninstall, check Usage and charges weekly; (3) logo ticket ECOSYS-169626 waits on Atlassian.
+
 **12 Dec, evening (submission chat).** Done in this chat:
 - **Video on YouTube, Public:** https://youtu.be/qB-0xY6RX18 (title, description with chapters 0:00 / 0:23 / 0:41 / 1:32 / 2:20 / 3:25 / 3:51, thumbnail 1280×720). Link added to docs/DEVPOST.md and README.md (commit 5d6bd8c, pushed). Laras: check in YouTube Studio that visibility says Public (the oEmbed check can't tell Public from Unlisted).
 - **Logo ticket ECOSYS-169626:** the avatar is set on the app's Overview page. On the install page, `api.media.atlassian.com/file/b20846ff-…/image` answers **403** `JwtAuthoriser:AuthorisationError` ("needs read permission"), which Chrome blocks as ORB. Atlassian's bug, not ours. Sent to Lucas (Ecosystem team) 12 Dec, ticket Waiting for Customer → back with them. Screenshot: internal/logo-ticket/overview-avatar.jpg. If no fix by 21 Dec, submit without the logo.

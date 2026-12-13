@@ -14,42 +14,45 @@ An Atlassian Forge app for Confluence and Jira. Built for Codegeist 2026 (Apps f
 
 ## The problem
 
-On a software project, many features share the same data. A phone number is saved when a patient registers. It's edited on the profile page. It's read when the clinic sends a reminder SMS.
+Requirements are the heart of the project. On most teams, one person holds them together: the analyst. They write the specs, keep track of every requirement, and remember how it all fits: which feature saves a field, which one edits it, which one reads it later.
 
-Each of those features has its own doc, its own Jira ticket and its own people. When one doc changes, the other docs don't know. Nobody links every doc to every other doc. So the person who remembers how it all fits together is the analyst, and only in their head.
+So when a requirement changes, everyone comes to the analyst. Developers ask what it means for their part. Testers ask if the flow has changed. Nobody else knows where to look.
 
-Then the analyst is busy, on leave, or gone. The change reaches one team, and the others find out when something breaks.
+Then the analyst is busy, on leave, or gone. The change reaches one team, and another finds out when something breaks.
 
 ## What Mise en Place does
 
-**An example.** A business analyst adds one line to the *Register patient* doc: "The phone number is required." They click Update.
+**An example.** A school plans outings. The client wants one change in *Plan an Outing*: the headcount should count the teachers and parent volunteers too, not only the students. So the analyst updates the doc.
 
-A minute later, Mise en Place shows them this:
-- **What changed:** the phone number is now required.
-- **Who it touches:** *Register patient*, *Edit patient profile*, and *Send reminder SMS*. That last one is in another doc. Nobody linked the two. It doesn't even say "phone number". It says "patient mobile".
-- **Where the old rule is still written:** the other docs that still say the phone number is optional.
+About a minute later, Mise en Place shows what this change affects: **12 functions in 11 other docs.**
 
-The analyst checks the list, adds why it changed, and clicks **Post to Jira Tickets**. Each ticket gets one short comment: what changed, what it means for this ticket, and what to check. The people working on it are @mentioned.
+- **Book bus**, in *Arrange the Bus*. Its doc says the seats needed are the group size, plus the teachers. But the group size is the headcount, and the headcount now includes the teachers. So every teacher gets two seats, and the bus is booked too big.
+- **Calculate fee**, in *Fees and Subsidy*. The price is divided by the group size, which now includes the adults. So every student pays too little.
+- …and 10 more, each with what it means for that function and what to check.
 
-Nobody had to remember that *Send reminder SMS* uses the phone number. The app knew.
+It also shows which docs still say the old rule, and how to fix them.
+
+The analyst checks the list, removes or adds a function, writes why it changed, and clicks **Post to Jira Tickets**. Each ticket gets one short comment: what changed, what it means for this ticket, and what to check. Its people are @mentioned. They hear about it today, not when the bus arrives.
+
+Nobody had to remember that *Book bus* counts on the headcount. Mise en Place did.
 
 ## How it knows
 
-Mise en Place learns your project the way an analyst would: doc by doc.
+Mise en Place learns the project the way an analyst would, doc by doc.
 
-1. **You mark a doc as ready.** The AI reads it. It writes down each function in the doc, its Jira tickets, and the data it uses: what it **c**reates, **r**eads, **u**pdates or **d**eletes. You check what it learned and save it.
-2. **Each ready doc adds to one picture of the project.** Which function uses which data, under which names. Analysts call this a CRUD matrix. Mise en Place builds it for you, from plain docs, in any layout. PRDs work too.
-3. **When a ready doc is edited, the app notices.** The AI compares the two versions. Then the app looks up every function, in every doc, that uses the changed data, by any of its names. Links don't matter.
+1. **You mark a doc as ready.** The AI reads it and writes down each function, its Jira tickets, and what it **c**reates, **r**eads, **u**pdates or **d**eletes, field by field. You check what it learned and save it.
+2. **Each ready doc adds to one picture of the project:** which function uses which field, under whatever name each doc gives it. "Group size" in one doc is "headcount" in another. Analysts call this picture a CRUD matrix. Mise en Place builds it from plain docs, in any layout. PRDs work too.
+3. **When a ready doc is edited, the app notices.** The AI compares the two versions. Then the app finds every function, in every doc, that uses what changed, under any of its names.
 4. **You decide.** Nothing reaches Jira until the analyst reviews the change. You can remove a function, add a "maybe", write the why, or tell nobody.
 5. **The picture updates.** After your decision, the app learns the new version, so the next change starts from the truth.
 
-Along the way, the AI also asks questions, like an analyst would: "Patient records are created and edited, but no doc says how one is deleted. Is that on purpose?" You answer them in the app, or mark them for the client.
+Along the way, the AI asks questions like an analyst would, such as "If the number of pax changes after the bus is booked, is the booking changed or sent again?" You answer them in the app, or mark them for the client.
 
-## What we found when we looked around
+## One level deeper
 
-Many apps help keep Confluence and Jira in line. Every one we read works from **links someone made by hand**: a doc and the tickets linked to it, or a requirement ID and its trace links. If nobody linked *Send reminder SMS* to *Register patient*, they never look at it.
+Most tools check a requirement doc against its own tickets. Mise en Place works one level deeper, the way an analyst does: it knows what every function does with every field, so one change reaches every function it touches, in every doc of the project.
 
-We read the code of seven other Codegeist 2026 entries on the same theme and searched the Atlassian Marketplace (December 2026). **We found no other tool that follows a change through the data into docs nobody linked.** The gallery isn't public yet, so we can't promise there is none.
+We searched the Atlassian Marketplace and read the code of other Codegeist 2026 entries on the same theme (December 2026), and we found no other tool that does this. The gallery isn't public yet, so we can't promise there is none.
 
 ## What's inside
 
@@ -62,7 +65,7 @@ Open any Confluence space, then **Space apps → Mise en Place**.
 | | **AI Usage** | What each AI job cost, and this month's total. |
 | Docs | **Docs in This Space** | Every page and its state: Writing, Ready, Change to Review. Mark a doc as ready here. |
 | | **Questions From the AI** | What the AI found unclear, and the answers. |
-| How It Knows | **CRUD Matrix**, **Data Dictionary**, **Function List**, **Traceability**, **CRUD Check** | What the app learned, five ways. Function ↔ data, each field and its other names, function ↔ ticket ↔ person, and data nobody creates or deletes yet. |
+| How It Knows | **CRUD Matrix**, **Data Dictionary**, **Function List**, **Traceability**, **CRUD Check** | What the app learned, five ways: which function uses which field, each field and its other names, each function's tickets and people, and what no function creates or deletes yet. |
 | Try It | **Get Started** | Five steps with sample docs, for a first try. |
 
 On each Confluence page, a small line under the title shows its state ("Mise en Place: Ready") and opens the same window.
@@ -74,9 +77,9 @@ On each Confluence page, a small line under the title shows its state ("Mise en 
 **You need:** an Atlassian Cloud site with **Confluence and Jira**.
 
 1. **Install** Mise en Place with [the install link](#mise-en-place). Pick your site, **tick Jira**, and click **Install**. Mise en Place needs both Confluence and Jira.
-   - If you miss the Jira box, the app page says so and links back to the install link.
+   - If you miss the Jira box, the app page says so and gives you the install link again.
    - If the install screen says **"Installation failed"**, click **Install** again. (This comes from Atlassian's installer, and it happens only sometimes.)
-2. **In Confluence, create a new space** for the sample. **Use one Confluence space per project.** Everything Mise en Place learns belongs to its space, so another project never gets mixed in.
+2. **In Confluence, create a new space** for the sample. **Use one Confluence space per project.** Everything Mise en Place learns belongs to its space, so another project never gets mixed in. A new space comes with a few template pages, so Get Started may say the space already has pages: you can ignore that.
 3. **In that space, open Space apps → Mise en Place, then go to Get Started.** It walks you through five steps:
    1. **Load the sample docs.** Five short docs about a clinic booking system, and a Jira space with one ticket per doc.
    2. **Mark the sample docs as ready.** The AI reads each one (30–60 seconds each).
@@ -100,7 +103,7 @@ To try your own docs, create another space and mark your docs as ready there.
 | **Manage Jira global settings** | Only to create the sample's own Jira space in Get Started, so the sample never touches your real projects. Jira lets only a Jira admin do this. If you're not one, Get Started lets you pick an existing Jira space instead. |
 | App storage | To keep what the app learned, inside your Atlassian site. |
 
-## Your data
+## Your docs and privacy
 
 - Everything runs on Atlassian's own platform (Forge). The app calls no outside servers.
 - Your doc text goes only to Forge LLM, Atlassian's hosted AI.
